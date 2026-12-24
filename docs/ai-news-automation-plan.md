@@ -1,4 +1,4 @@
-# Z-News: AI News Automation, Technical Plan (v2)
+# Z-News: AI News Automation, Technical Plan
 
 | | |
 |---|---|
@@ -9,20 +9,6 @@
 | File name | Kebab-case at the owner's request. `apps/backend/docs/rules.md` asks for snake_case `.md` names; the owner's request wins for this file. |
 
 **How to read this.** Part 1 takes 5 to 7 minutes and has the three key diagrams. Part 2 is the build spec. Statements about the current code name the file they come from; they were checked by reading the code on branch `fix/review-findings` at the time of writing, not by running it. Library and model facts (Google Gemini lineup, prices, API behaviour) were checked against the npm registry, the package sources and the official docs on 2026-11-16. Anything not confirmed is marked **verify**.
-
-## What changed from v1
-
-| Area | Change |
-|---|---|
-| Orchestration | Each run is now a **LangGraph.js `StateGraph`** with typed state, conditional edges and per-story fan-out (`Send`). The hand-written stage dispatcher of v1 is gone. Checkpoints live in MongoDB (`@langchain/langgraph-checkpoint-mongodb`), so a crashed worker resumes where it stopped. |
-| Human in the loop | The optional queue review is a LangGraph `interrupt`, resumed from the admin panel through a MongoDB command. The same mechanism waits for provider batch jobs without blocking the worker. |
-| Model layer | **Google Gemini is the default** for every LLM task: Gemini 4 Carbon writes (Flex tier, 50% off), Gemini 3.5 Flash-Lite curates, through `@langchain/google`; batch jobs through Google's `@google/genai`. The layer is **provider-agnostic**: every task maps to an admin-edited model profile (provider, model, thinking level, delivery, prices, fallback chain), and Claude, OpenAI-compatible and self-hosted models are adapters behind the same port (§10). Structured output always uses the provider's native JSON schema (LangChain's default forced tool call is avoided). Model switches are measured with an evaluation harness. |
-| Coupling | Ports and adapters (hexagonal). Graph nodes are thin and call application services; services see only interfaces. The News integration sits behind a `DraftSink` port (in-process now, HTTP later if needed). Agents never import each other. |
-| Naming | The agents are **Collector**, **Curator** and **Drafter** everywhere (code, collections, events, UI). `ai_clusters` becomes `ai_stories`. One convention for collections, statuses, events, commands and paths (§1). Glossary in Appendix D. |
-| Control | Per-agent pause, run modes (`live`, `shadow`, `plan-only`), queue-review gate with timeout policy, per-source schedule and quotas, persona routing and daily quotas, versioned personas with preview and rollback, per-task model profiles with fallbacks, per-agent budget caps, re-run a node or a single story, defined cancel and kill semantics, rate limits, retention settings, a permissions matrix and a full audit log (§11). |
-| Logic | Fixes for slot dates across midnight, overlapping and late runs, missed-slot coalescing, wire copy counted once, live blogs, long-running stories, what happens when an editor rejects a draft, fallbacks when Qdrant or the LLM is down, budget exhaustion mid-run, fair persona assignment, settings snapshots per run, longer retention for sources of published stories (§3.2, §8.6, §16). |
-| Diagrams | 20 Mermaid diagrams (v1 had 4). |
-| Removed | The "agent frameworks are left out" decision (the owner chose LangChain and LangGraph). The open question about frameworks. |
 
 ---
 
@@ -73,7 +59,7 @@ flowchart LR
 
 Which model does which task is a setting: each task has a model profile with a fallback chain, Google first, and any other provider can be added (§10).
 
-**Why these names.** v1 called them Collector, Editor-in-chief and Author. "Editor" and "author" are already user roles in this codebase (`editor`, `author`), and `writer` is already a News field (the public byline). Curator says what Agent 2 does (select and organise) without colliding with any existing name. Drafter says what Agent 3 produces, a draft, and that it never publishes.
+**Why these names.** "Editor" and "author" are already user roles in this codebase (`editor`, `author`), and `writer` is already a News field (the public byline), so the agent names avoid these words. Curator says what Agent 2 does (select and organise) without colliding with any existing name. Drafter says what Agent 3 produces, a draft, and that it never publishes.
 
 These agents are **pipeline stages**, not autonomous agents. Each makes narrow LLM calls with a fixed output schema and has no tools, so text on a scraped page cannot make the model *do* anything. The worst it can cause is a bad draft, and a human reviews every draft.
 
@@ -524,7 +510,7 @@ One loop runs every **5 s**. Each tick:
 7. **Batch poller**: for runs in `awaiting-batch`, checks the batch status at most every 60 s and resumes the graph when it has ended (§4.7).
 8. **Review deadlines**: for runs in `awaiting-review` past `review_deadline_at`, resumes the graph with the timeout policy.
 
-Why polling MongoDB is enough: a few runs a day with tens of LLM calls each; MongoDB already holds everything the admin UI shows; a unique index gives exactly-once slot claiming across any number of instances. BullMQ, RabbitMQ, Kafka, Agenda and `node-cron` were compared in v1 and none adds value at this volume (Appendix A).
+Why polling MongoDB is enough: a few runs a day with tens of LLM calls each; MongoDB already holds everything the admin UI shows; a unique index gives exactly-once slot claiming across any number of instances. BullMQ, RabbitMQ, Kafka, Agenda and `node-cron` were compared and none adds value at this volume (Appendix A).
 
 ### 3.2 Slots, days and overlap rules
 
@@ -1118,7 +1104,7 @@ All fields snake_case; `timestamps: {createdAt: 'created_at', updatedAt: 'update
 
 **`ai_commands`**: §2.5.
 
-**`ai_audit_logs`** (append-only): `at`, `actor`, `actor_role`, `action` (`ai-setting.update`, `ai-persona.publish`, `ai-story.drop`, `ai-run.cancel`, ...), `entity_type`, `entity_id`, `changes` (`{field: [before, after]}`, secrets never logged), `reason`, `ip`. Indexes: `{entity_type, entity_id, at}`, `{actor, at}`. Replaces v1's capped `audit[]` arrays.
+**`ai_audit_logs`** (append-only): `at`, `actor`, `actor_role`, `action` (`ai-setting.update`, `ai-persona.publish`, `ai-story.drop`, `ai-run.cancel`, ...), `entity_type`, `entity_id`, `changes` (`{field: [before, after]}`, secrets never logged), `reason`, `ip`. Indexes: `{entity_type, entity_id, at}`, `{actor, at}`.
 
 **`ai_graph_checkpoints`**, **`ai_graph_checkpoint_writes`**: owned by `MongoDBSaver`; TTL via its `ttl` option.
 
