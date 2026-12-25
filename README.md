@@ -171,7 +171,7 @@ This is enforced end-to-end, not just visually: the frontend's `proxy.ts` middle
 | **Backend**  | Express 5 · TypeScript · MongoDB + Mongoose 8 · Redis · Socket.io · Zod                                                                        |
 | **Auth**     | JWT access/refresh rotation, httpOnly refresh cookie, Google OAuth, guest sessions                                                             |
 | **Infra**    | Docker (dev/full/prod stacks), nginx, Prometheus/Grafana monitoring, optional RabbitMQ/Kafka                                                   |
-| **Testing**  | Jest — 49 suites / 408 tests (backend)                                                                                                         |
+| **Testing**  | Jest — 85 suites / 718 tests (backend)                                                                                                         |
 
 Full per-app breakdowns (dependencies, directory maps, ER diagrams, sequence diagrams) live in each app's own README — this document is the project-level map, not a duplicate of either.
 
@@ -185,6 +185,9 @@ pnpm install
 # Run each app's own dev server
 pnpm dev:frontend
 pnpm dev:backend
+
+# Only for the AI news automation: the worker that collects articles
+pnpm --filter z-news-backend dev:worker
 ```
 
 ### Backend infrastructure (Docker)
@@ -213,6 +216,7 @@ pnpm lint:fix
 | :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
 | [`apps/backend/README.md`](apps/backend/README.md)     | Every domain module, security posture, full ER diagram, API endpoint reference, workflow sequence diagrams, production checklist |
 | [`apps/frontend/README.md`](apps/frontend/README.md)   | Route/role architecture, dual API client design, auth flow, full page routing matrix, directory map                              |
+| [`docs/ai-news-automation-plan.md`](docs/ai-news-automation-plan.md) | AI news automation: goal, architecture, data model, phases and their status, open owner decisions |
 
 ---
 

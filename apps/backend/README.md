@@ -102,7 +102,7 @@ Each endpoint runs its aggregation pipelines against the existing News/User/Comm
 | Email Delivery          | Nodemailer v7.x / Resend (configurable provider)     |
 | Message Brokers         | RabbitMQ (amqplib) + Kafka (kafkajs) — optional      |
 | Security Infrastructure | bcrypt, jsonwebtoken, helmet, express-rate-limit     |
-| Testing                 | Jest with @swc/jest (49 suites, 408 tests)           |
+| Testing                 | Jest with @swc/jest (85 suites, 718 tests)           |
 
 ---
 
@@ -242,6 +242,7 @@ The platform operates on a reactive architecture where events in one module trig
 
 ```text
 src/
+├── ai/                 # AI worker: domain, ports, services, graph, scheduler, adapters
 ├── builder/            # AppQueryFind, AppQueryAggregation, AppError classes
 ├── config/             # DB, Redis, Socket.io, Kafka, RabbitMQ initializers
 ├── constants/          # Shared constant definitions
@@ -251,7 +252,8 @@ src/
 ├── interface/          # Global type definitions
 ├── jobs/               # Scheduled job initializers
 ├── middlewares/        # Auth, RBAC, Rate-Limit, Sanitize, File, Guest, Log
-├── modules/            # 24 domain-driven feature modules
+├── modules/            # 31 domain-driven feature modules
+│   ├── ai-*/           # AI news automation: setting, source, run, command, article, audit-log
 │   ├── auth/           # JWT auth, Google OAuth, password reset
 │   ├── user/           # User CRUD and management
 │   ├── user-profile/   # Reputation, badges, activity stats, follows
@@ -289,6 +291,7 @@ src/
 ├── __tests__/          # Integration test suites (4 flows, 30 scenarios)
 ├── app.ts              # Express pipeline and global middleware configuration
 ├── index.ts            # Bootloader with cluster orchestration
+├── worker.ts           # Entry point of the AI worker
 └── test-setup.ts       # Jest environment variable injection
 ```
 
@@ -561,6 +564,7 @@ The system exposes the service layer via the `/api` namespace:
 - **Notifications**: `/api/notification`, `/api/notification-recipient`, `/api/template`
 - **Assets**: `/api/storage` (Google Cloud Storage), `/api/file` (local), `/api/media`
 - **Analytics**: `/api/dashboard/{admin,editorial,reader}` — consolidated, role-gated, cached statistics per tier
+- **AI news automation**: `/api/ai-setting`, `/api/ai-source`, `/api/ai-run`, `/api/ai-command`, `/api/ai-audit-log` — admin panel only, see [`docs/apis`](docs/apis/README.md)
 
 ---
 
@@ -661,7 +665,15 @@ sequenceDiagram
    pnpm run start:dev
    ```
 
-4. **Running Tests**:
+4. **Running the AI Worker** (only for the AI news automation):
+
+   ```bash
+   pnpm run dev:worker
+   ```
+
+   It is a process of its own beside the API: it runs the schedule and fetches the news sources. MongoDB must be reachable; Redis is optional. Set `SCRAPER_USER_AGENT` and `SCRAPER_CONTACT_URL`, which the outlets see. In production `pnpm run start:worker` starts it, in Docker the `ai-worker` service. The feature is off until an admin switches it on; the design is in [`docs/ai-news-automation-plan.md`](../../docs/ai-news-automation-plan.md).
+
+5. **Running Tests**:
    ```bash
    pnpm test
    # or with coverage
@@ -707,7 +719,7 @@ sequenceDiagram
 - [x] **Pagination**: All list endpoints return `{ data, meta: { total, page, limit, total_pages } }`.
 - [x] **Notifications**: Multi-channel delivery (web, push, email) with per-user preference enforcement.
 - [x] **Resilience**: Graceful shutdown with Redis, RabbitMQ, and Kafka connection cleanup.
-- [x] **Testing**: 49 test suites / 408 tests — unit + integration coverage across all critical flows.
+- [x] **Testing**: 85 test suites / 718 tests — unit + integration coverage across all critical flows.
 
 ---
 

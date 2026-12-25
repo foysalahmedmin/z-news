@@ -10,6 +10,7 @@ This document presents the **fully industry-standard monolithic modular backend 
 project-root/
 ├─ docs/                     # Project documentation
 │  ├─ apis/                  # API documentation and Postman collections
+│  │  ├─ ai_*_apis/          # AI news automation docs & collections
 │  │  ├─ auth_apis/          # Auth module docs & collection
 │  │  └─ user_apis/          # User module docs & collection
 │  ├─ rules.md               # Development Rules and Guidelines
@@ -34,6 +35,15 @@ project-root/
 
 ```plaintext
 src/
+├─ ai/                       # AI worker (own process, own layers)
+│  ├─ bootstrap.ts           # Builds the adapters, services, graph and scheduler
+│  ├─ domain/                # Pure rules and types
+│  ├─ ports/                 # Interfaces the services depend on
+│  ├─ services/              # Collector and run services
+│  ├─ graph/                 # LangGraph run graph
+│  ├─ scheduler/             # Slots, leases, commands
+│  └─ adapters/              # HTTP fetcher, MongoDB stores, notifications
+│
 ├─ config/                   # Configuration files (all service configs live here)
 │  ├─ index.ts               # Re-exports env config (default import entry)
 │  ├─ env.ts                 # All environment variable mappings
@@ -126,6 +136,7 @@ src/
 │
 ├─ app.ts                    # Express app setup (middleware + routes)
 ├─ index.ts                  # Entry point (cluster + server startup)
+├─ worker.ts                 # Entry point of the AI worker
 └─ serverless.ts             # Vercel/serverless entry point
 ```
 
@@ -182,6 +193,12 @@ Each module is **fully self-contained**. All modules follow this exact file layo
 | `workflow`               | `/api/workflow`               | Editorial workflow stages per news                  |
 | `template`               | `/api/template`               | Content templates                                   |
 | `scheduler`              | —                             | Background job (auto-publish, auto-archive)         |
+| `ai-setting`             | `/api/ai-setting`             | AI news automation: switch, schedule, limits        |
+| `ai-source`              | `/api/ai-source`              | News outlets the collector reads                    |
+| `ai-run`                 | `/api/ai-run`                 | Runs of the automation: follow, start, cancel       |
+| `ai-command`             | `/api/ai-command`             | Work the panel asks the AI worker to do             |
+| `ai-audit-log`           | `/api/ai-audit-log`           | Who changed what in the automation                  |
+| `ai-article`             | —                             | Collected articles, internal only                   |
 
 ---
 
