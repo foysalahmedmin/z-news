@@ -11,7 +11,8 @@ const handleDuplicateError = (err: MongoServerError): TErrorResponse => {
 
   return {
     status: 400,
-    message: 'Duplicate key error',
+    // The first field is the one that clashed: "This name is already in use".
+    message: `This ${String(sources[0]?.path ?? 'record').replace(/_/g, ' ')} is already in use`,
     sources,
   };
 };
