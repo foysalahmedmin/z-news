@@ -22,6 +22,9 @@ import {
   TUpcomingEvent,
 } from './dashboard.type';
 
+// The models hide deleted documents from find and aggregate, not from counts.
+const NOT_DELETED = { is_deleted: { $ne: true } };
+
 // ============ SHARED HELPERS (reused across all 3 tiers) ============
 
 const getCategoryBreakdown = async (
@@ -148,13 +151,13 @@ export const getAdminDashboardData = async (): Promise<TAdminDashboardData> => {
     recentActivity,
   ] = await Promise.all([
     ViewServices.getTotalViewCount(),
-    User.countDocuments(),
-    Category.countDocuments(),
-    News.countDocuments(),
-    Comment.countDocuments(),
-    Reaction.countDocuments(),
-    News.countDocuments({ status: 'pending' }),
-    Comment.countDocuments({ status: 'flagged' }),
+    User.countDocuments(NOT_DELETED),
+    Category.countDocuments(NOT_DELETED),
+    News.countDocuments(NOT_DELETED),
+    Comment.countDocuments(NOT_DELETED),
+    Reaction.countDocuments(NOT_DELETED),
+    News.countDocuments({ status: 'pending', ...NOT_DELETED }),
+    Comment.countDocuments({ status: 'flagged', ...NOT_DELETED }),
     ViewServices.getViewTrends(30),
     getUserGrowthTrend(30),
     getCategoryBreakdown(8),
@@ -211,9 +214,11 @@ const getMyContentPerformance = async (
         { $group: { _id: null, total: { $sum: '$view_count' } } },
       ]),
       Comment.countDocuments({
+        ...NOT_DELETED,
         news: { $in: await News.find({ author: userId }).distinct('_id') },
       }),
       Reaction.countDocuments({
+        ...NOT_DELETED,
         news: { $in: await News.find({ author: userId }).distinct('_id') },
       }),
       News.aggregate([
@@ -285,8 +290,8 @@ const getMyContentPerformance = async (
 
 const getModerationQueue = async (): Promise<TModerationQueue> => {
   const [pendingNewsCount, flaggedCommentsCount, queue] = await Promise.all([
-    News.countDocuments({ status: 'pending' }),
-    Comment.countDocuments({ status: 'flagged' }),
+    News.countDocuments({ status: 'pending', ...NOT_DELETED }),
+    Comment.countDocuments({ status: 'flagged', ...NOT_DELETED }),
     News.find({ status: 'pending' })
       .sort({ created_at: -1 })
       .limit(10)

@@ -75,6 +75,8 @@ export const findPaginated = async (
     { key: 'active', filter: { status: 'active' } },
     { key: 'inactive', filter: { status: 'inactive' } },
     { key: 'archived', filter: { status: 'archived' } },
+    { key: 'image', filter: { 'metadata.file_type': 'image' } },
+    { key: 'video', filter: { 'metadata.file_type': 'video' } },
     { key: 'local', filter: { provider: 'local' } },
     { key: 'gcs', filter: { provider: 'gcs' } },
   ]);
