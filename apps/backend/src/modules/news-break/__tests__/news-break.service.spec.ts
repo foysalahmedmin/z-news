@@ -2,12 +2,14 @@ import httpStatus from 'http-status';
 import mongoose from 'mongoose';
 import AppError from '../../../builder/app-error';
 import { TJwtPayload } from '../../../types/jsonwebtoken.type';
+import * as NewsRepository from '../../news/news.repository';
 import * as NewsBreakRepository from '../news-break.repository';
 import * as NewsBreakService from '../news-break.service';
 import { TNewsBreak } from '../news-break.type';
 
 // Mock the repository
 jest.mock('../news-break.repository');
+jest.mock('../../news/news.repository');
 jest.mock('../../../utils/cache.utils', () => ({
   generateCacheKey: jest.fn(),
   invalidateCacheByPattern: jest.fn(),
@@ -115,6 +117,68 @@ describe('NewsBreak Service', () => {
 
       expect(NewsBreakRepository.restoreById).toHaveBeenCalledWith(mockId);
       expect(result).toEqual(restoredBreak);
+    });
+  });
+
+  describe('an author', () => {
+    const author: TJwtPayload = { ...mockUser, role: 'author' };
+    const own = { news: { $in: [mockNewsId] } };
+
+    beforeEach(() => {
+      (NewsRepository.findIdsByAuthor as jest.Mock).mockResolvedValue([
+        mockNewsId,
+      ]);
+    });
+
+    it('adds an article of their own, but not as published', async () => {
+      (NewsRepository.findOneLean as jest.Mock).mockResolvedValue({});
+
+      await NewsBreakService.createNewsBreak(author, mockNewsBreak);
+
+      expect(NewsBreakRepository.create).toHaveBeenCalledWith({
+        ...mockNewsBreak,
+        status: 'pending',
+      });
+    });
+
+    it('cannot add the article of someone else', async () => {
+      (NewsRepository.findOneLean as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        NewsBreakService.createNewsBreak(author, mockNewsBreak),
+      ).rejects.toThrow('News not found');
+      expect(NewsBreakRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('lists, changes and removes only entries of their own articles', async () => {
+      (NewsRepository.findOneLean as jest.Mock).mockResolvedValue(null);
+      (NewsBreakRepository.updateById as jest.Mock).mockResolvedValue(null);
+      (NewsBreakRepository.findById as jest.Mock).mockResolvedValue(null);
+
+      await NewsBreakService.getSelfNewsBreaks(author, { page: 1 });
+      expect(NewsBreakRepository.findPaginated).toHaveBeenCalledWith(
+        { page: 1 },
+        own,
+      );
+      await expect(
+        NewsBreakService.updateSelfNewsBreak(author, mockId, {
+          status: 'published',
+        }),
+      ).rejects.toThrow('not found');
+      expect(NewsBreakRepository.updateById).toHaveBeenCalledWith(
+        mockId,
+        { status: 'pending' },
+        own,
+      );
+      await expect(
+        NewsBreakService.updateSelfNewsBreak(author, mockId, {
+          news: mockNewsId,
+        }),
+      ).rejects.toThrow('News not found');
+      await expect(
+        NewsBreakService.deleteSelfNewsBreak(author, mockId),
+      ).rejects.toThrow('not found');
+      expect(NewsBreakRepository.findById).toHaveBeenCalledWith(mockId, own);
     });
   });
 });

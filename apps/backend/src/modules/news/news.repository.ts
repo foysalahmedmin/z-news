@@ -43,6 +43,11 @@ export const findOne = async (
   return await query;
 };
 
+// shortcut: the whole list of ids goes into the caller's query; switch to a
+// $lookup when one author has tens of thousands of articles.
+export const findIdsByAuthor = async (author: string) =>
+  await News.distinct('_id', { author });
+
 export const findOneLean = async (
   filter: Record<string, unknown>,
   populateFields: TPopulate[] = [],

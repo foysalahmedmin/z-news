@@ -8,8 +8,12 @@ const router = express.Router();
 
 // GET
 router.get('/public', NewsBreakControllers.getPublicNewsBreaks);
-router.get('/self', auth('admin'), NewsBreakControllers.getSelfNewsBreaks);
-router.get('/', auth('admin'), NewsBreakControllers.getNewsBreaks);
+router.get(
+  '/self',
+  auth('admin', 'author'),
+  NewsBreakControllers.getSelfNewsBreaks,
+);
+router.get('/', auth('admin', 'editor'), NewsBreakControllers.getNewsBreaks);
 
 router.get(
   '/:id/self',
@@ -20,7 +24,7 @@ router.get(
 
 router.get(
   '/:id',
-  auth('admin'),
+  auth('admin', 'editor'),
   validation(NewsBreakValidations.newsBreakOperationValidationSchema),
   NewsBreakControllers.getNewsBreak,
 );
@@ -37,7 +41,7 @@ router.patch(
   '/:id/self',
   auth('admin', 'author'),
   validation(NewsBreakValidations.updateSelfNewsBreakValidationSchema),
-  NewsBreakControllers.updateNewsBreak,
+  NewsBreakControllers.updateSelfNewsBreak,
 );
 
 router.patch(
@@ -92,7 +96,7 @@ router.delete(
 
 router.delete(
   '/:id',
-  auth('admin'),
+  auth('admin', 'editor'),
   validation(NewsBreakValidations.newsBreakOperationValidationSchema),
   NewsBreakControllers.deleteNewsBreak,
 );
@@ -100,7 +104,7 @@ router.delete(
 // POST
 router.post(
   '/',
-  auth('admin', 'author'),
+  auth('admin', 'editor', 'author'),
   validation(NewsBreakValidations.createNewsBreakValidationSchema),
   NewsBreakControllers.createNewsBreak,
 );

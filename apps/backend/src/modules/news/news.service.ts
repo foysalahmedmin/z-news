@@ -16,7 +16,7 @@ import { sendNewsNotification } from '../notification/notification.service';
 import { Poll as PollModel } from '../poll/poll.model';
 import { Reaction as ReactionModel } from '../reaction/reaction.model';
 import { slugify } from '../../utils/slugify';
-import { NEWS_FEATURE_ROLES, NEWS_PUBLISH_ROLES } from './news.policy';
+import { limitStatus, NEWS_FEATURE_ROLES } from './news.policy';
 import * as NewsRepository from './news.repository';
 import { TNews } from './news.type';
 
@@ -35,21 +35,13 @@ const flattenUpdate = (update: Partial<TNews>) => ({
 const isOwnOnly = (user: TJwtPayload) =>
   user.role === 'author' || user.role === 'contributor';
 
-// Authors/contributors may only draft or submit for review; publishing, scheduling,
-// archiving and featuring are editorial decisions (editor/admin/workflow).
+// Featuring is an editorial decision too (editor/admin/workflow).
 const applyEditorialPolicy = <T extends Partial<TNews>>(
   user: TJwtPayload,
   payload: T,
 ): T => {
-  const update = { ...payload };
+  const update = { ...limitStatus(user, payload) };
   if (!NEWS_FEATURE_ROLES.includes(user.role!)) delete update.is_featured;
-  if (
-    !NEWS_PUBLISH_ROLES.includes(user.role!) &&
-    update.status &&
-    !['draft', 'pending'].includes(update.status)
-  ) {
-    update.status = 'pending';
-  }
   return update;
 };
 

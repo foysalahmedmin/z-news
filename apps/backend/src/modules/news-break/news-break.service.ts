@@ -6,11 +6,27 @@ import {
   invalidateCacheByPattern,
   withCache,
 } from '../../utils/cache.utils';
+import { limitStatus, NEWS_PUBLISH_ROLES } from '../news/news.policy';
+import * as NewsRepository from '../news/news.repository';
 import * as NewsBreakRepository from './news-break.repository';
 import { TNewsBreak } from './news-break.type';
 
 const CACHE_PREFIX = 'news-break';
 const CACHE_TTL = 1800; // 30 minutes
+
+// An author works with the entries of their own articles only.
+const own = async (user: TJwtPayload) => ({
+  news: { $in: await NewsRepository.findIdsByAuthor(user._id) },
+});
+
+const assertMayUse = async (user: TJwtPayload, news: unknown) => {
+  if (NEWS_PUBLISH_ROLES.includes(user.role!)) return;
+  const article = await NewsRepository.findOneLean({
+    _id: news,
+    author: user._id,
+  });
+  if (!article) throw new AppError(httpStatus.NOT_FOUND, 'News not found');
+};
 
 export const createNewsBreak = async (
   user: TJwtPayload,
@@ -20,7 +36,8 @@ export const createNewsBreak = async (
     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
   }
 
-  const result = await NewsBreakRepository.create(payload);
+  await assertMayUse(user, payload.news);
+  const result = await NewsBreakRepository.create(limitStatus(user, payload));
   await invalidateCacheByPattern(`${CACHE_PREFIX}:*`);
   return result;
 };
@@ -33,7 +50,10 @@ export const getSelfNewsBreak = async (
     generateCacheKey(CACHE_PREFIX, ['self', user._id, id]),
     CACHE_TTL,
     async () => {
-      const result = await NewsBreakRepository.findByIdLean(id);
+      const result = await NewsBreakRepository.findByIdLean(
+        id,
+        await own(user),
+      );
       if (!result) {
         throw new AppError(httpStatus.NOT_FOUND, 'News-Break not found');
       }
@@ -93,7 +113,10 @@ export const getSelfNewsBreaks = async (
     query,
   ]);
   return await withCache(cacheKey, CACHE_TTL, async () => {
-    const result = await NewsBreakRepository.findPaginated(query);
+    const result = await NewsBreakRepository.findPaginated(
+      query,
+      await own(user),
+    );
     return result;
   });
 };
@@ -112,11 +135,16 @@ export const getNewsBreaks = async (
 };
 
 export const updateSelfNewsBreak = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   id: string,
   payload: Partial<TNewsBreak>,
 ): Promise<TNewsBreak> => {
-  const result = await NewsBreakRepository.updateById(id, payload);
+  if (payload.news) await assertMayUse(user, payload.news);
+  const result = await NewsBreakRepository.updateById(
+    id,
+    limitStatus(user, payload),
+    await own(user),
+  );
   if (!result) {
     throw new AppError(httpStatus.NOT_FOUND, 'News-Break not found');
   }
@@ -139,18 +167,24 @@ export const updateNewsBreak = async (
 };
 
 export const updateSelfNewsBreaks = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   ids: string[],
   payload: Partial<Pick<TNewsBreak, 'status'>>,
 ): Promise<{
   count: number;
   not_found_ids: string[];
 }> => {
-  const newsBreaks = await NewsBreakRepository.findManyByIds(ids);
+  const newsBreaks = await NewsBreakRepository.findManyByIds(
+    ids,
+    await own(user),
+  );
   const foundIds = newsBreaks.map((newsBreak) => newsBreak._id!.toString());
   const notFoundIds = ids.filter((id) => !foundIds.includes(id));
 
-  const result = await NewsBreakRepository.updateManyByIds(foundIds, payload);
+  const result = await NewsBreakRepository.updateManyByIds(
+    foundIds,
+    limitStatus(user, payload),
+  );
 
   if (result.modifiedCount > 0) {
     await invalidateCacheByPattern(`${CACHE_PREFIX}:*`);
@@ -186,10 +220,10 @@ export const updateNewsBreaks = async (
 };
 
 export const deleteSelfNewsBreak = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   id: string,
 ): Promise<void> => {
-  const newsBreak = await NewsBreakRepository.findById(id);
+  const newsBreak = await NewsBreakRepository.findById(id, await own(user));
   if (!newsBreak) {
     throw new AppError(httpStatus.NOT_FOUND, 'News-Break not found');
   }
@@ -218,13 +252,16 @@ export const deleteNewsBreakPermanent = async (id: string): Promise<void> => {
 };
 
 export const deleteSelfNewsBreaks = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   ids: string[],
 ): Promise<{
   count: number;
   not_found_ids: string[];
 }> => {
-  const newsBreaks = await NewsBreakRepository.findManyByIds(ids);
+  const newsBreaks = await NewsBreakRepository.findManyByIds(
+    ids,
+    await own(user),
+  );
   const foundIds = newsBreaks.map((newsBreak) => newsBreak._id!.toString());
   const notFoundIds = ids.filter((id) => !foundIds.includes(id));
 
@@ -273,10 +310,10 @@ export const deleteNewsBreaksPermanent = async (
 };
 
 export const restoreSelfNewsBreak = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   id: string,
 ): Promise<TNewsBreak> => {
-  const newsBreak = await NewsBreakRepository.restoreById(id);
+  const newsBreak = await NewsBreakRepository.restoreById(id, await own(user));
   if (!newsBreak) {
     throw new AppError(
       httpStatus.NOT_FOUND,
@@ -300,15 +337,16 @@ export const restoreNewsBreak = async (id: string): Promise<TNewsBreak> => {
 };
 
 export const restoreSelfNewsBreaks = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   ids: string[],
 ): Promise<{
   count: number;
   not_found_ids: string[];
 }> => {
-  const result = await NewsBreakRepository.restoreManyByIds(ids);
+  const mine = await own(user);
+  const result = await NewsBreakRepository.restoreManyByIds(ids, mine);
 
-  const restoredNewsBreaks = await NewsBreakRepository.findManyByIds(ids);
+  const restoredNewsBreaks = await NewsBreakRepository.findManyByIds(ids, mine);
   const restoredIds = restoredNewsBreaks.map((newsBreak) =>
     newsBreak._id!.toString(),
   );

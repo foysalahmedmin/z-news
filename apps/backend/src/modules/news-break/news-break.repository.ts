@@ -23,20 +23,27 @@ export const create = async (
 
 export const findById = async (
   id: string,
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsBreakDocument | null> => {
-  return await NewsBreak.findById(id).populate([
+  return await NewsBreak.findOne({ _id: id, ...filter }).populate([
     { path: 'news', select: '_id title slug' },
   ]);
 };
 
-export const findByIdLean = async (id: string): Promise<TNewsBreak | null> => {
-  return await NewsBreak.findById(id).lean();
+export const findByIdLean = async (
+  id: string,
+  filter: Record<string, unknown> = {},
+): Promise<TNewsBreak | null> => {
+  return await NewsBreak.findOne({ _id: id, ...filter }).lean();
 };
 
 // ─── Find Many ────────────────────────────────────────────────────────────────
 
-export const findManyByIds = async (ids: string[]): Promise<TNewsBreak[]> => {
-  return await NewsBreak.find({ _id: { $in: ids } }).lean();
+export const findManyByIds = async (
+  ids: string[],
+  filter: Record<string, unknown> = {},
+): Promise<TNewsBreak[]> => {
+  return await NewsBreak.find({ _id: { $in: ids }, ...filter }).lean();
 };
 
 // ─── Paginated Lists ─────────────────────────────────────────────────────────
@@ -66,8 +73,9 @@ export const findPaginated = async (
 export const updateById = async (
   id: string,
   payload: Partial<TNewsBreak>,
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsBreakDocument | null> => {
-  return await NewsBreak.findByIdAndUpdate(id, payload, {
+  return await NewsBreak.findOneAndUpdate({ _id: id, ...filter }, payload, {
     new: true,
     runValidators: true,
   });
@@ -82,9 +90,10 @@ export const updateManyByIds = async (
 
 export const restoreById = async (
   id: string,
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsBreakDocument | null> => {
   return await NewsBreak.findOneAndUpdate(
-    { _id: id, is_deleted: true },
+    { _id: id, is_deleted: true, ...filter },
     { is_deleted: false },
     { new: true },
   );
@@ -92,9 +101,10 @@ export const restoreById = async (
 
 export const restoreManyByIds = async (
   ids: string[],
+  filter: Record<string, unknown> = {},
 ): Promise<{ modifiedCount: number }> => {
   return await NewsBreak.updateMany(
-    { _id: { $in: ids }, is_deleted: true },
+    { _id: { $in: ids }, is_deleted: true, ...filter },
     { is_deleted: false },
   );
 };

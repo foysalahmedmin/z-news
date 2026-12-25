@@ -8,8 +8,12 @@ const router = express.Router();
 
 // GET
 router.get('/public', NewsControllers.getPublicNewsHeadlines);
-router.get('/self', auth('admin'), NewsControllers.getSelfNewsHeadlines);
-router.get('/', auth('admin'), NewsControllers.getNewsHeadlines);
+router.get(
+  '/self',
+  auth('admin', 'author'),
+  NewsControllers.getSelfNewsHeadlines,
+);
+router.get('/', auth('admin', 'editor'), NewsControllers.getNewsHeadlines);
 
 router.get(
   '/:id/self',
@@ -20,7 +24,7 @@ router.get(
 
 router.get(
   '/:id',
-  auth('admin'),
+  auth('admin', 'editor'),
   validation(NewsValidations.newsHeadlineOperationValidationSchema),
   NewsControllers.getNewsHeadline,
 );
@@ -37,7 +41,7 @@ router.patch(
   '/:id/self',
   auth('admin', 'author'),
   validation(NewsValidations.updateSelfNewsHeadlineValidationSchema),
-  NewsControllers.updateNewsHeadline,
+  NewsControllers.updateSelfNewsHeadline,
 );
 
 router.patch(
@@ -92,7 +96,7 @@ router.delete(
 
 router.delete(
   '/:id',
-  auth('admin'),
+  auth('admin', 'editor'),
   validation(NewsValidations.newsHeadlineOperationValidationSchema),
   NewsControllers.deleteNewsHeadline,
 );
@@ -100,7 +104,7 @@ router.delete(
 // POST
 router.post(
   '/',
-  auth('admin', 'author'),
+  auth('admin', 'editor', 'author'),
   validation(NewsValidations.createNewsHeadlineValidationSchema),
   NewsControllers.createNewsHeadline,
 );

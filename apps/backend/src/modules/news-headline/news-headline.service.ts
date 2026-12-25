@@ -6,11 +6,27 @@ import {
   invalidateCacheByPattern,
   withCache,
 } from '../../utils/cache.utils';
+import { limitStatus, NEWS_PUBLISH_ROLES } from '../news/news.policy';
+import * as NewsRepository from '../news/news.repository';
 import * as NewsHeadlineRepository from './news-headline.repository';
 import { TNewsHeadline } from './news-headline.type';
 
 const CACHE_PREFIX = 'news-headline';
 const CACHE_TTL = 1800; // 30 minutes
+
+// An author works with the entries of their own articles only.
+const own = async (user: TJwtPayload) => ({
+  news: { $in: await NewsRepository.findIdsByAuthor(user._id) },
+});
+
+const assertMayUse = async (user: TJwtPayload, news: unknown) => {
+  if (NEWS_PUBLISH_ROLES.includes(user.role!)) return;
+  const article = await NewsRepository.findOneLean({
+    _id: news,
+    author: user._id,
+  });
+  if (!article) throw new AppError(httpStatus.NOT_FOUND, 'News not found');
+};
 
 export const createNewsHeadline = async (
   user: TJwtPayload,
@@ -20,7 +36,10 @@ export const createNewsHeadline = async (
     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
   }
 
-  const result = await NewsHeadlineRepository.create(payload);
+  await assertMayUse(user, payload.news);
+  const result = await NewsHeadlineRepository.create(
+    limitStatus(user, payload),
+  );
   await invalidateCacheByPattern(`${CACHE_PREFIX}:*`);
   return result;
 };
@@ -33,7 +52,10 @@ export const getSelfNewsHeadline = async (
     generateCacheKey(CACHE_PREFIX, ['self', user._id, id]),
     CACHE_TTL,
     async () => {
-      const result = await NewsHeadlineRepository.findByIdLean(id);
+      const result = await NewsHeadlineRepository.findByIdLean(
+        id,
+        await own(user),
+      );
       if (!result) {
         throw new AppError(httpStatus.NOT_FOUND, 'News-Headline not found');
       }
@@ -97,7 +119,10 @@ export const getSelfNewsHeadlines = async (
     query,
   ]);
   return await withCache(cacheKey, CACHE_TTL, async () => {
-    const result = await NewsHeadlineRepository.findPaginated(query);
+    const result = await NewsHeadlineRepository.findPaginated(
+      query,
+      await own(user),
+    );
     return result;
   });
 };
@@ -116,11 +141,16 @@ export const getNewsHeadlines = async (
 };
 
 export const updateSelfNewsHeadline = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   id: string,
   payload: Partial<TNewsHeadline>,
 ): Promise<TNewsHeadline> => {
-  const result = await NewsHeadlineRepository.updateById(id, payload);
+  if (payload.news) await assertMayUse(user, payload.news);
+  const result = await NewsHeadlineRepository.updateById(
+    id,
+    limitStatus(user, payload),
+    await own(user),
+  );
   if (!result) {
     throw new AppError(httpStatus.NOT_FOUND, 'News-Headline not found');
   }
@@ -143,14 +173,17 @@ export const updateNewsHeadline = async (
 };
 
 export const updateSelfNewsHeadlines = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   ids: string[],
   payload: Partial<Pick<TNewsHeadline, 'status'>>,
 ): Promise<{
   count: number;
   not_found_ids: string[];
 }> => {
-  const newsHeadlines = await NewsHeadlineRepository.findManyByIds(ids);
+  const newsHeadlines = await NewsHeadlineRepository.findManyByIds(
+    ids,
+    await own(user),
+  );
   const foundIds = newsHeadlines.map((newsHeadline) =>
     newsHeadline._id!.toString(),
   );
@@ -158,7 +191,7 @@ export const updateSelfNewsHeadlines = async (
 
   const result = await NewsHeadlineRepository.updateManyByIds(
     foundIds,
-    payload,
+    limitStatus(user, payload),
   );
 
   if (result.modifiedCount > 0) {
@@ -200,10 +233,13 @@ export const updateNewsHeadlines = async (
 };
 
 export const deleteSelfNewsHeadline = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   id: string,
 ): Promise<void> => {
-  const newsHeadline = await NewsHeadlineRepository.findById(id);
+  const newsHeadline = await NewsHeadlineRepository.findById(
+    id,
+    await own(user),
+  );
   if (!newsHeadline) {
     throw new AppError(httpStatus.NOT_FOUND, 'News-Headline not found');
   }
@@ -234,13 +270,16 @@ export const deleteNewsHeadlinePermanent = async (
 };
 
 export const deleteSelfNewsHeadlines = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   ids: string[],
 ): Promise<{
   count: number;
   not_found_ids: string[];
 }> => {
-  const newsHeadlines = await NewsHeadlineRepository.findManyByIds(ids);
+  const newsHeadlines = await NewsHeadlineRepository.findManyByIds(
+    ids,
+    await own(user),
+  );
   const foundIds = newsHeadlines.map((newsHeadline) =>
     newsHeadline._id!.toString(),
   );
@@ -295,10 +334,13 @@ export const deleteNewsHeadlinesPermanent = async (
 };
 
 export const restoreSelfNewsHeadline = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   id: string,
 ): Promise<TNewsHeadline> => {
-  const newsHeadline = await NewsHeadlineRepository.restoreById(id);
+  const newsHeadline = await NewsHeadlineRepository.restoreById(
+    id,
+    await own(user),
+  );
   if (!newsHeadline) {
     throw new AppError(
       httpStatus.NOT_FOUND,
@@ -324,15 +366,19 @@ export const restoreNewsHeadline = async (
 };
 
 export const restoreSelfNewsHeadlines = async (
-  _user: TJwtPayload,
+  user: TJwtPayload,
   ids: string[],
 ): Promise<{
   count: number;
   not_found_ids: string[];
 }> => {
-  const result = await NewsHeadlineRepository.restoreManyByIds(ids);
+  const mine = await own(user);
+  const result = await NewsHeadlineRepository.restoreManyByIds(ids, mine);
 
-  const restoredNewsHeadlines = await NewsHeadlineRepository.findManyByIds(ids);
+  const restoredNewsHeadlines = await NewsHeadlineRepository.findManyByIds(
+    ids,
+    mine,
+  );
   const restoredIds = restoredNewsHeadlines.map((newsHeadline) =>
     newsHeadline._id!.toString(),
   );

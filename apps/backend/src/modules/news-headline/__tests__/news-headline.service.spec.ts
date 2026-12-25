@@ -2,12 +2,14 @@ import httpStatus from 'http-status';
 import mongoose from 'mongoose';
 import AppError from '../../../builder/app-error';
 import { TJwtPayload } from '../../../types/jsonwebtoken.type';
+import * as NewsRepository from '../../news/news.repository';
 import * as NewsHeadlineRepository from '../news-headline.repository';
 import * as NewsHeadlineService from '../news-headline.service';
 import { TNewsHeadline } from '../news-headline.type';
 
 // Mock the repository
 jest.mock('../news-headline.repository');
+jest.mock('../../news/news.repository');
 jest.mock('../../../utils/cache.utils', () => ({
   generateCacheKey: jest.fn(),
   invalidateCacheByPattern: jest.fn(),
@@ -125,6 +127,68 @@ describe('NewsHeadline Service', () => {
 
       expect(NewsHeadlineRepository.restoreById).toHaveBeenCalledWith(mockId);
       expect(result).toEqual(restoredHeadline);
+    });
+  });
+
+  describe('an author', () => {
+    const author: TJwtPayload = { ...mockUser, role: 'author' };
+    const own = { news: { $in: [mockNewsId] } };
+
+    beforeEach(() => {
+      (NewsRepository.findIdsByAuthor as jest.Mock).mockResolvedValue([
+        mockNewsId,
+      ]);
+    });
+
+    it('adds an article of their own, but not as published', async () => {
+      (NewsRepository.findOneLean as jest.Mock).mockResolvedValue({});
+
+      await NewsHeadlineService.createNewsHeadline(author, mockNewsHeadline);
+
+      expect(NewsHeadlineRepository.create).toHaveBeenCalledWith({
+        ...mockNewsHeadline,
+        status: 'pending',
+      });
+    });
+
+    it('cannot add the article of someone else', async () => {
+      (NewsRepository.findOneLean as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        NewsHeadlineService.createNewsHeadline(author, mockNewsHeadline),
+      ).rejects.toThrow('News not found');
+      expect(NewsHeadlineRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('lists, changes and removes only entries of their own articles', async () => {
+      (NewsRepository.findOneLean as jest.Mock).mockResolvedValue(null);
+      (NewsHeadlineRepository.updateById as jest.Mock).mockResolvedValue(null);
+      (NewsHeadlineRepository.findById as jest.Mock).mockResolvedValue(null);
+
+      await NewsHeadlineService.getSelfNewsHeadlines(author, { page: 1 });
+      expect(NewsHeadlineRepository.findPaginated).toHaveBeenCalledWith(
+        { page: 1 },
+        own,
+      );
+      await expect(
+        NewsHeadlineService.updateSelfNewsHeadline(author, mockId, {
+          status: 'published',
+        }),
+      ).rejects.toThrow('not found');
+      expect(NewsHeadlineRepository.updateById).toHaveBeenCalledWith(
+        mockId,
+        { status: 'pending' },
+        own,
+      );
+      await expect(
+        NewsHeadlineService.updateSelfNewsHeadline(author, mockId, {
+          news: mockNewsId,
+        }),
+      ).rejects.toThrow('News not found');
+      await expect(
+        NewsHeadlineService.deleteSelfNewsHeadline(author, mockId),
+      ).rejects.toThrow('not found');
+      expect(NewsHeadlineRepository.findById).toHaveBeenCalledWith(mockId, own);
     });
   });
 });

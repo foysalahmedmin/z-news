@@ -23,24 +23,27 @@ export const create = async (
 
 export const findById = async (
   id: string,
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsHeadlineDocument | null> => {
-  return await NewsHeadline.findById(id).populate([
+  return await NewsHeadline.findOne({ _id: id, ...filter }).populate([
     { path: 'news', select: '_id title slug' },
   ]);
 };
 
 export const findByIdLean = async (
   id: string,
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsHeadline | null> => {
-  return await NewsHeadline.findById(id).lean();
+  return await NewsHeadline.findOne({ _id: id, ...filter }).lean();
 };
 
 // ─── Find Many ────────────────────────────────────────────────────────────────
 
 export const findManyByIds = async (
   ids: string[],
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsHeadline[]> => {
-  return await NewsHeadline.find({ _id: { $in: ids } }).lean();
+  return await NewsHeadline.find({ _id: { $in: ids }, ...filter }).lean();
 };
 
 // ─── Paginated Lists ─────────────────────────────────────────────────────────
@@ -70,8 +73,9 @@ export const findPaginated = async (
 export const updateById = async (
   id: string,
   payload: Partial<TNewsHeadline>,
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsHeadlineDocument | null> => {
-  return await NewsHeadline.findByIdAndUpdate(id, payload, {
+  return await NewsHeadline.findOneAndUpdate({ _id: id, ...filter }, payload, {
     new: true,
     runValidators: true,
   });
@@ -86,9 +90,10 @@ export const updateManyByIds = async (
 
 export const restoreById = async (
   id: string,
+  filter: Record<string, unknown> = {},
 ): Promise<TNewsHeadlineDocument | null> => {
   return await NewsHeadline.findOneAndUpdate(
-    { _id: id, is_deleted: true },
+    { _id: id, is_deleted: true, ...filter },
     { is_deleted: false },
     { new: true },
   );
@@ -96,9 +101,10 @@ export const restoreById = async (
 
 export const restoreManyByIds = async (
   ids: string[],
+  filter: Record<string, unknown> = {},
 ): Promise<{ modifiedCount: number }> => {
   return await NewsHeadline.updateMany(
-    { _id: { $in: ids }, is_deleted: true },
+    { _id: { $in: ids }, is_deleted: true, ...filter },
     { is_deleted: false },
   );
 };

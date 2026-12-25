@@ -1,4 +1,4 @@
-import { TRole } from '../../types/jsonwebtoken.type';
+import { TJwtPayload, TRole } from '../../types/jsonwebtoken.type';
 
 export const NEWS_WRITE_ROLES: TRole[] = [
   'super-admin',
@@ -24,3 +24,15 @@ export const NEWS_FACT_CHECK_ROLES: TRole[] = [
   'editor',
 ];
 export const NEWS_SCHEDULE_ROLES: TRole[] = ['super-admin', 'admin', 'editor'];
+
+// Publishing, scheduling and archiving are editorial decisions: anyone else may
+// only draft or submit for review.
+export const limitStatus = <T extends { status?: string }>(
+  user: TJwtPayload,
+  payload: T,
+): T =>
+  NEWS_PUBLISH_ROLES.includes(user.role!) ||
+  !payload.status ||
+  ['draft', 'pending'].includes(payload.status)
+    ? payload
+    : { ...payload, status: 'pending' };
