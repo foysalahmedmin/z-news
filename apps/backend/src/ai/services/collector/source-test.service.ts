@@ -24,7 +24,7 @@ export const createSourceTestService =
     try {
       listing = await fetcher.list(source, options);
     } catch (error) {
-      throw new Error(reason(error));
+      throw new Error(reason(error), { cause: error });
     }
     const urls = [...new Set(listing.items.map(({ url }) => url))].filter(
       (url) => isAllowedHost(url, source.allowed_hosts),

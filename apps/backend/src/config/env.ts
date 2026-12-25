@@ -80,6 +80,10 @@ const config = {
   // ⏰ Scheduler endpoint secret (Vercel cron sends `Authorization: Bearer <CRON_SECRET>`)
   cron_secret: process.env.CRON_SECRET as string,
 
+  // 🤖 AI worker: how it introduces itself to the outlets it reads
+  scraper_user_agent: process.env.SCRAPER_USER_AGENT || 'ZNewsBot/1.0',
+  scraper_contact_url: process.env.SCRAPER_CONTACT_URL as string,
+
   // 🔗 UI Links Configuration
   reset_password_ui_link: process.env.RESET_PASSWORD_UI_LINK as string,
   email_verification_ui_link: process.env.EMAIL_VERIFICATION_UI_LINK as string,

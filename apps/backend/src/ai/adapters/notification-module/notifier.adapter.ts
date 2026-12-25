@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import { AI_ADMIN_ROLES } from '../../../modules/ai-audit-log/ai-audit-log.policy';
 import { createNotification } from '../../../modules/notification/notification.service';
 import { TNotifier } from '../../ports/notifier.port';

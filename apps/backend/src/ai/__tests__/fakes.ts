@@ -87,7 +87,10 @@ export const createFakeRuns = (run: Partial<TAiRunRecord> = {}) => {
     claim: jest.fn().mockResolvedValue(null),
     renew: jest.fn().mockResolvedValue(true),
     release: jest.fn().mockResolvedValue(undefined),
-    find: jest.fn(async () => ({ ...record, sources: [...record.sources] })),
+    find: jest.fn(async (_id: string) => ({
+      ...record,
+      sources: [...record.sources],
+    })),
     prepare: jest.fn(async (_id, copy) => void Object.assign(record, copy)),
     setStage: jest.fn().mockResolvedValue(undefined),
     addSourceResult: jest.fn(async (_id, result) => {
@@ -128,8 +131,7 @@ export const createFakeArticles = () => {
   return { stored, store };
 };
 
-export const createFakeFetcher = () =>
-  ({
-    list: jest.fn(),
-    fetchArticle: jest.fn(async (url: string) => articleAt(url)),
-  }) as jest.Mocked<TSourceFetcher>;
+export const createFakeFetcher = (): jest.Mocked<TSourceFetcher> => ({
+  list: jest.fn(),
+  fetchArticle: jest.fn(async (url, _source, _options) => articleAt(url)),
+});

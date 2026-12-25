@@ -44,7 +44,7 @@ const id = () => new mongoose.Types.ObjectId().toString();
     await Promise.all(models.map((model) => model.init()));
   });
   beforeEach(async () => {
-    await Promise.all(models.map((model) => model.deleteMany({})));
+    await Promise.all(models.map((model) => model.collection.deleteMany({})));
   });
   afterAll(async () => {
     await mongoose.disconnect();
