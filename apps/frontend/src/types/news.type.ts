@@ -141,5 +141,13 @@ export type TNews = {
   };
 };
 
+/** Filters of the search page, as they appear in its URL. */
+export type TSearchQuery = Partial<
+  Record<
+    "search" | "category" | "published_at_gte" | "published_at_lte" | "sort",
+    string
+  >
+>;
+
 export type TNewsResponse = Response<TNews>;
 export type TBulkNewsResponse = Response<TNews[]>;

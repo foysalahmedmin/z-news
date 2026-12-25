@@ -1,10 +1,8 @@
-import { toBanglaNumber } from "./toBanglaNumber";
+const formatter = new Intl.NumberFormat("bn-BD", {
+  notation: "compact",
+  compactDisplay: "long",
+  maximumFractionDigits: 1,
+});
 
-export const formatCount = (count: number) => {
-  if (count >= 1000000) {
-    return `${toBanglaNumber((count / 1000000).toFixed(1))}M`;
-  } else if (count >= 1000) {
-    return `${toBanglaNumber((count / 1000).toFixed(1))}K`;
-  }
-  return toBanglaNumber(count.toString());
-};
+/** "৯৫০", "২.৯ হাজার", "১.৩ লাখ" */
+export const formatCount = (count: number) => formatter.format(count);

@@ -1,6 +1,6 @@
 import { ENV } from "@/config";
 import { getInternalHeaders } from "@/lib/api";
-import { TBulkNewsResponse, TNewsResponse } from "@/types/news.type";
+import { TBulkNewsResponse, TNews, TNewsResponse } from "@/types/news.type";
 
 // Public data is cached for 5 min and also expired on demand by the backend
 // through POST /api/revalidate (see app/api/revalidate/route.ts) using these
@@ -49,10 +49,10 @@ export const fetchBulkNews = async (
     const url = `${ENV.api_url}/api/news/public${queryString}`;
 
     const response = await fetch(url, {
-    method: "GET",
-    headers: getInternalHeaders(),
-    next: NEWS_CACHE,
-  });
+      method: "GET",
+      headers: getInternalHeaders(),
+      next: NEWS_CACHE,
+    });
 
     if (!response.ok) {
       return {
@@ -70,4 +70,25 @@ export const fetchBulkNews = async (
       success: false,
     } as any;
   }
+};
+
+/**
+ * The latest stories for one section of a page. Those in `shown` (already on
+ * the page) go last, so they only fill a section that has too few others.
+ */
+export const fetchSectionNews = async (
+  query: Record<string, any>,
+  limit: number,
+  shown: string[] = [],
+): Promise<TNews[]> => {
+  const { data } = await fetchBulkNews({
+    ...query,
+    page: 1,
+    limit: limit + shown.length,
+    sort: "-published_at",
+  });
+  const isShown = ({ _id }: TNews) => Number(shown.includes(_id!));
+  return [...(data || [])]
+    .sort((a, b) => isShown(a) - isShown(b))
+    .slice(0, limit);
 };

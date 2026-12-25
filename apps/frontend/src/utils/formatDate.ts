@@ -19,14 +19,14 @@ export const formatDate = (
     return format(date, { year: "numeric", month: "long", day: "numeric" });
   }
 
-  if (type !== "relative") {
-    return format(date, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
+  if (type === "datetime") {
+    // 24-hour clock, as Bangla newspapers print it: "২৫ ডিসেম্বর, ২০২৬, ১৬:৩০".
+    const time = format(date, {
       hour: "2-digit",
       minute: "2-digit",
+      hourCycle: "h23",
     });
+    return `${formatDate(date, "date")}, ${time}`;
   }
 
   const now = new Date();
@@ -36,9 +36,10 @@ export const formatDate = (
 
   if (diffInHours < 1) {
     const diffInMinutes = Math.floor(diffInHours * 60);
+    if (diffInMinutes < 1) return "এইমাত্র";
     return `${toBanglaNumber(diffInMinutes)} মিনিট আগে`;
   } else if (diffInHours < 24) {
-    return `${toBanglaNumber(Math.floor(diffInHours))} ঘন্টা আগে`;
+    return `${toBanglaNumber(Math.floor(diffInHours))} ঘণ্টা আগে`;
   } else {
     return format(commentDate, {
       day: "numeric",
