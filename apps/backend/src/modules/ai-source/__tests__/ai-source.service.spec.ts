@@ -106,9 +106,7 @@ describe('updateSource', () => {
     expect(audit).toHaveBeenCalledWith(
       actor,
       expect.objectContaining({
-        changes: [
-          { field: 'selectors.title', before: 'h1', after: undefined },
-        ],
+        changes: [{ field: 'selectors.title', before: 'h1', after: undefined }],
       }),
     );
   });
