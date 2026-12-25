@@ -9,14 +9,13 @@ import {
   FormControlError,
   FormControlLabel,
 } from "@/components/ui/FormControl";
+import { toSlug } from "@/utils/toSlug";
 import type { NewsFormData } from "../schema";
-import FileFieldSelector from "./FileFieldSelector";
+import FileFieldSelector from "../../FileFieldSelector";
 
-const generateSlug = (title: string): string =>
-  title.trim() &&
-  `${title.trim().toLowerCase()}-${Date.now().toString(36)}`
-    .replace(/[?#&=/\\%]/g, "")
-    .replace(/\s+/g, "-");
+// The time keeps two articles with the same title apart.
+const generateSlug = (title: string) =>
+  title.trim() && `${toSlug(title)}-${Date.now().toString(36)}`;
 
 const ArticleDetails = () => {
   const {
@@ -81,7 +80,7 @@ const ArticleDetails = () => {
             <FormControl
               as="textarea"
               id="description"
-              className="h-28 py-2 md:h-24"
+              className="min-h-28 md:min-h-24"
               aria-invalid={!!errors.description}
               {...register("description")}
             />

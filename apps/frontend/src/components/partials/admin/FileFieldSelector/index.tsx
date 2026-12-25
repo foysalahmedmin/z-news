@@ -11,7 +11,8 @@ import { formatFileSize } from "@/utils/formatFileSize";
 
 type FileFieldSelectorProps = {
   label: string;
-  type: "image" | "video";
+  /** Left out when any kind of file will do. */
+  type?: "image" | "video";
   /** The id of the chosen file. */
   value?: string | null;
   onChange: (value: string | null) => void;
@@ -31,14 +32,15 @@ const FileFieldSelector: React.FC<FileFieldSelectorProps> = ({
     enabled: !!value,
   });
   const file = value ? data?.data : undefined;
-  const Icon = type === "video" ? Video : File;
+  const kind = file?.metadata?.file_type || type;
+  const Icon = kind === "video" ? Video : File;
 
   return (
     <div>
       <p className="mb-1 text-sm font-medium">{label}</p>
       {value ? (
         <div className="flex items-center gap-3 rounded-md border p-2">
-          {type === "image" && file ? (
+          {kind === "image" && file ? (
             <img
               src={file.url}
               alt=""
@@ -82,7 +84,7 @@ const FileFieldSelector: React.FC<FileFieldSelectorProps> = ({
           className="border-input bg-card text-foreground h-11 w-full md:h-10"
         >
           <FolderOpen className="size-4" />
-          Choose {type === "video" ? "a video" : "an image"}
+          Choose {type === "video" ? "a video" : type ? "an image" : "a file"}
         </Button>
       )}
 
@@ -90,9 +92,9 @@ const FileFieldSelector: React.FC<FileFieldSelectorProps> = ({
         isOpen={isModalOpen}
         setIsOpen={setIsModalOpen}
         value={value}
-        onChange={(fileId) => onChange(fileId as string | null)}
+        onChange={onChange}
         type={type}
-        title={`Choose ${label.toLowerCase()}`}
+        title={`Choose ${label.toLowerCase().replace(" *", "")}`}
       />
     </div>
   );

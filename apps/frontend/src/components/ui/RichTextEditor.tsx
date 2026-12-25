@@ -1,6 +1,5 @@
 "use client";
 
-import type { BlockNoteEditor } from "@blocknote/core";
 import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { BlockNoteView } from "@blocknote/mantine";
@@ -11,7 +10,8 @@ import {
   SuggestionMenuController,
   useCreateBlockNote,
 } from "@blocknote/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 
 import FileSelectionModal from "@/components/modals/FileSelectionModal";
 import { Button } from "@/components/ui/Button";
@@ -34,43 +34,6 @@ import usePreference from "@/hooks/states/usePreference";
 import { createFile, fetchFile } from "@/services/file.service";
 import { parseYouTubeUrl } from "@/utils/youtubeUrlUtils";
 import { File, Youtube } from "lucide-react";
-
-// File Select block - opens file selection modal
-const fileSelectBlock = createReactBlockSpec(
-  {
-    type: "fileSelect",
-    propSchema: {
-      fileId: {
-        default: "",
-      },
-      fileType: {
-        default: "all" as "image" | "video" | "all",
-      },
-    },
-    content: "none",
-  },
-  {
-    render: ({ block }) => {
-      const fileId = (block.props as { fileId: string }).fileId;
-      if (!fileId) {
-        return (
-          <div className="bg-muted/50 flex items-center justify-center rounded-lg border-2 border-dashed p-8">
-            <div className="text-center">
-              <File className="text-muted-foreground mx-auto mb-2 h-12 w-12" />
-              <p className="text-muted-foreground text-sm">
-                No file selected. Click to select a file.
-              </p>
-            </div>
-          </div>
-        );
-      }
-      // File will be inserted by the modal handler
-      return null;
-    },
-    // The exporter needs an element, null makes it throw.
-    toExternalHTML: () => <div />,
-  },
-);
 
 // Create YouTube embed block spec
 const youtubeEmbedBlock = createReactBlockSpec(
@@ -172,7 +135,6 @@ const youtubeEmbedBlock = createReactBlockSpec(
 const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
-    fileSelect: fileSelectBlock,
     youtubeEmbed: youtubeEmbedBlock,
   },
 });
@@ -196,9 +158,6 @@ const RichTextEditor = ({
 }: RichTextEditorProps) => {
   const { preference } = usePreference();
   const [isFileModalOpen, setIsFileModalOpen] = useState(false);
-  const [fileModalType, setFileModalType] = useState<"image" | "video" | "all">(
-    "all",
-  );
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [isYoutubeModalOpen, setIsYoutubeModalOpen] = useState(false);
   const isProgrammaticSyncRef = useRef(false);
@@ -238,278 +197,68 @@ const RichTextEditor = ({
     },
   });
 
-  const handleFileSelect = useCallback(
-    async (fileId: string | string[] | null) => {
-      if (!fileId || Array.isArray(fileId)) {
-        // If cancelled, remove any fileSelect placeholder blocks
-        const blocks = blockNoteEditor.document;
-        const fileSelectBlocks = blocks.filter(
-          (block) => block.type === "fileSelect",
-        );
-        if (fileSelectBlocks.length > 0) {
-          const lastFileSelect = fileSelectBlocks[fileSelectBlocks.length - 1];
-          blockNoteEditor.removeBlocks([lastFileSelect]);
-        }
-        setIsFileModalOpen(false);
-        return;
+  /** Puts a block under the one the cursor was in when the dialog opened. */
+  const insertAtCursor = (
+    block: Parameters<typeof blockNoteEditor.insertBlocks>[0][number],
+  ) =>
+    blockNoteEditor.insertBlocks(
+      [block],
+      blockNoteEditor.getTextCursorPosition().block.id,
+      "after",
+    );
+
+  const handleFileSelect = async (fileId: string) => {
+    try {
+      const { data: file } = await fetchFile(fileId);
+      if (!file) return;
+
+      const { url, name, caption = "" } = file;
+      const kind = file.metadata?.file_type;
+      if (kind === "image" || kind === "video") {
+        insertAtCursor({ type: kind, props: { url, name, caption } });
+      } else {
+        insertAtCursor({
+          type: "paragraph",
+          content: [{ type: "link", href: url, content: name }],
+        });
       }
-
-      try {
-        const { data: fileData } = await fetchFile(fileId);
-        if (!fileData) {
-          setIsFileModalOpen(false);
-          return;
-        }
-
-        const file = fileData;
-        const fileUrl = file.url;
-
-        // Find and replace fileSelect placeholder blocks
-        const blocks = blockNoteEditor.document;
-        const fileSelectBlocks = blocks.filter(
-          (block) => block.type === "fileSelect",
-        );
-
-        if (fileSelectBlocks.length > 0) {
-          const lastFileSelect = fileSelectBlocks[fileSelectBlocks.length - 1];
-          blockNoteEditor.removeBlocks([lastFileSelect]);
-
-          // Insert image or video block based on file type
-          if (file.metadata?.file_type === "image") {
-            blockNoteEditor.insertBlocks(
-              [
-                {
-                  type: "image",
-                  props: {
-                    url: fileUrl,
-                    caption: file.caption || "",
-                  },
-                },
-              ],
-              lastFileSelect.id,
-              "after",
-            );
-          } else if (file.metadata?.file_type === "video") {
-            blockNoteEditor.insertBlocks(
-              [
-                {
-                  type: "paragraph",
-                  content: "",
-                },
-              ],
-              lastFileSelect.id,
-              "after",
-            );
-            const videoHtml = `<video controls src="${fileUrl}" style="max-width: 100%; height: auto;"></video>`;
-            const htmlBlocks =
-              await blockNoteEditor.tryParseHTMLToBlocks(videoHtml);
-            if (htmlBlocks.length > 0) {
-              blockNoteEditor.insertBlocks(
-                htmlBlocks,
-                lastFileSelect.id,
-                "after",
-              );
-            }
-          } else {
-            blockNoteEditor.insertBlocks(
-              [
-                {
-                  type: "paragraph",
-                  content: [
-                    {
-                      type: "link",
-                      href: fileUrl,
-                      content: file.name,
-                    },
-                  ],
-                },
-              ],
-              lastFileSelect.id,
-              "after",
-            );
-          }
-        } else {
-          // No placeholder found, insert at cursor position
-          const currentBlock = blockNoteEditor.getTextCursorPosition().block;
-
-          if (file.metadata?.file_type === "image") {
-            blockNoteEditor.insertBlocks(
-              [
-                {
-                  type: "image",
-                  props: {
-                    url: fileUrl,
-                    caption: file.caption || "",
-                  },
-                },
-              ],
-              currentBlock.id,
-              "after",
-            );
-          } else if (file.metadata?.file_type === "video") {
-            blockNoteEditor.insertBlocks(
-              [
-                {
-                  type: "paragraph",
-                  content: "",
-                },
-              ],
-              currentBlock.id,
-              "after",
-            );
-            const videoHtml = `<video controls src="${fileUrl}" style="max-width: 100%; height: auto;"></video>`;
-            const htmlBlocks =
-              await blockNoteEditor.tryParseHTMLToBlocks(videoHtml);
-            if (htmlBlocks.length > 0) {
-              blockNoteEditor.insertBlocks(
-                htmlBlocks,
-                currentBlock.id,
-                "after",
-              );
-            }
-          } else {
-            blockNoteEditor.insertBlocks(
-              [
-                {
-                  type: "paragraph",
-                  content: [
-                    {
-                      type: "link",
-                      href: fileUrl,
-                      content: file.name,
-                    },
-                  ],
-                },
-              ],
-              currentBlock.id,
-              "after",
-            );
-          }
-        }
-
-        setIsFileModalOpen(false);
-      } catch (error) {
-        console.error("Error inserting file:", error);
-      }
-    },
-    [blockNoteEditor],
-  );
+    } catch {
+      toast.error("The file could not be added. Try again.");
+    }
+  };
 
   const isYoutubeUrlWrong =
     !!youtubeUrl.trim() && !parseYouTubeUrl(youtubeUrl).id;
 
-  // An embed left without a link would open the dialog again on the next key.
-  const closeYoutubeModal = useCallback(() => {
-    blockNoteEditor.removeBlocks(
-      blockNoteEditor.document.filter(
-        (block) =>
-          block.type === "youtubeEmbed" &&
-          !(block.props as { url: string }).url,
-      ),
-    );
+  const closeYoutubeModal = () => {
     setIsYoutubeModalOpen(false);
     setYoutubeUrl("");
-  }, [blockNoteEditor]);
+  };
 
-  const handleYoutubeEmbed = useCallback(() => {
-    const blocks = blockNoteEditor.document;
-    const youtubeBlocks = blocks.filter(
-      (block) =>
-        block.type === "youtubeEmbed" && !(block.props as { url: string }).url,
-    );
+  const handleYoutubeEmbed = () => {
+    insertAtCursor({ type: "youtubeEmbed", props: { url: youtubeUrl.trim() } });
+    closeYoutubeModal();
+  };
 
-    if (youtubeBlocks.length > 0) {
-      const lastYoutube = youtubeBlocks[youtubeBlocks.length - 1];
-      blockNoteEditor.updateBlock(lastYoutube, {
-        props: {
-          url: youtubeUrl.trim(),
-        },
-      });
-    } else {
-      const currentBlock = blockNoteEditor.getTextCursorPosition().block;
-      blockNoteEditor.insertBlocks(
-        [
-          {
-            type: "youtubeEmbed",
-            props: {
-              url: youtubeUrl.trim(),
-            },
-          },
-        ],
-        currentBlock.id,
-        "after",
-      );
-    }
-
-    setYoutubeUrl("");
-    setIsYoutubeModalOpen(false);
-  }, [blockNoteEditor, youtubeUrl]);
-
-  // Custom Slash Menu items
-  const insertFileSelectItem = useCallback(
-    (editor: BlockNoteEditor<any>) => ({
-      title: "File Select",
-      onItemClick: () => {
-        setFileModalType("all");
-        setIsFileModalOpen(true);
-        const currentBlock = editor.getTextCursorPosition().block;
-        editor.insertBlocks(
-          [
-            {
-              type: "fileSelect",
-              props: {
-                fileId: "",
-                fileType: "all",
-              },
-            },
-          ],
-          currentBlock.id,
-          "after",
-        );
-      },
-      aliases: ["file", "select file", "file select"],
-      group: "Customs",
+  const getCustomSlashMenuItems = () => [
+    ...getDefaultReactSlashMenuItems(blockNoteEditor),
+    {
+      title: "File from the library",
+      subtext: "A picture, video or document already uploaded",
+      aliases: ["file", "library", "picture", "video"],
+      group: "Z-News",
       icon: <File size={18} />,
-      subtext: "Select a file from your library",
-    }),
-    [],
-  );
-
-  const insertYouTubeItem = useCallback(
-    (editor: BlockNoteEditor<any>) => ({
+      onItemClick: () => setIsFileModalOpen(true),
+    },
+    {
       title: "YouTube",
-      onItemClick: () => {
-        setIsYoutubeModalOpen(true);
-        const currentBlock = editor.getTextCursorPosition().block;
-        editor.insertBlocks(
-          [
-            {
-              type: "youtubeEmbed",
-              props: {
-                url: "",
-              },
-            },
-          ],
-          currentBlock.id,
-          "after",
-        );
-      },
-      aliases: ["youtube", "video", "embed", "youtube embed"],
-      group: "Customs",
-      icon: <Youtube size={18} />,
       subtext: "Embed a YouTube video",
-    }),
-    [],
-  );
-
-  // List containing all default Slash Menu Items, as well as our custom ones
-  const getCustomSlashMenuItems = useCallback(() => {
-    return [
-      ...getDefaultReactSlashMenuItems(blockNoteEditor),
-      insertFileSelectItem(blockNoteEditor),
-      insertYouTubeItem(blockNoteEditor),
-    ];
-  }, [blockNoteEditor, insertFileSelectItem, insertYouTubeItem]);
+      aliases: ["youtube", "video", "embed"],
+      group: "Z-News",
+      icon: <Youtube size={18} />,
+      onItemClick: () => setIsYoutubeModalOpen(true),
+    },
+  ];
 
   // Sync value prop with editor
   useEffect(() => {
@@ -529,41 +278,6 @@ const RichTextEditor = ({
         });
     }
   }, [value, blockNoteEditor]);
-
-  // Listen for block changes to detect fileSelect or youtubeEmbed blocks
-  useEffect(() => {
-    const handleChange = () => {
-      const blocks = blockNoteEditor.document;
-
-      // Check for fileSelect blocks with empty fileId
-      const emptyFileSelectBlocks = blocks.filter(
-        (block) =>
-          block.type === "fileSelect" &&
-          !(block.props as { fileId: string }).fileId,
-      );
-      if (emptyFileSelectBlocks.length > 0 && !isFileModalOpen) {
-        setFileModalType("all");
-        setIsFileModalOpen(true);
-      }
-
-      // Check for youtubeEmbed blocks with empty url
-      const emptyYoutubeBlocks = blocks.filter(
-        (block) =>
-          block.type === "youtubeEmbed" &&
-          !(block.props as { url: string }).url,
-      );
-      if (emptyYoutubeBlocks.length > 0 && !isYoutubeModalOpen) {
-        setIsYoutubeModalOpen(true);
-      }
-    };
-
-    if (blockNoteEditor.onChange) {
-      const unsubscribe = blockNoteEditor.onChange(handleChange);
-      return () => {
-        if (unsubscribe) unsubscribe();
-      };
-    }
-  }, [blockNoteEditor, isFileModalOpen, isYoutubeModalOpen]);
 
   return (
     <>
@@ -623,10 +337,8 @@ const RichTextEditor = ({
       <FileSelectionModal
         isOpen={isFileModalOpen}
         setIsOpen={setIsFileModalOpen}
-        value={null}
         onChange={handleFileSelect}
-        type={fileModalType}
-        title={`Select ${fileModalType === "all" ? "File" : fileModalType === "image" ? "Image" : "Video"}`}
+        title="Choose a file"
       />
 
       <Modal

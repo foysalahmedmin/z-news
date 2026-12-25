@@ -52,7 +52,8 @@ router.get(
 
 router.get(
   '/:id',
-  auth('super-admin', 'admin', 'editor'),
+  // An article can carry a picture its author did not upload.
+  auth('super-admin', 'admin', 'editor', 'author', 'contributor'),
   validation(FileValidations.fileOperationValidationSchema),
   FileControllers.getFile,
 );
