@@ -9,6 +9,15 @@ import { assertWorkerOnline } from '../ai-setting/ai-setting.service';
 import * as AiSourceRepository from './ai-source.repository';
 import { TAiSource, TAiSourcePayload } from './ai-source.type';
 
+// Selectors are saved as a whole: one that is left out is removed.
+const NO_SELECTORS = {
+  link: undefined,
+  title: undefined,
+  content: undefined,
+  published_at: undefined,
+  exclude: undefined,
+};
+
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 
 const assertHasAddress = (
@@ -107,7 +116,12 @@ export const updateSource = async (
   }
   assertHasAddress({ ...current, ...payload });
 
-  const changes = changesOf(current, fields);
+  const changes = changesOf(current, {
+    ...fields,
+    ...(payload.selectors && {
+      selectors: { ...NO_SELECTORS, ...payload.selectors },
+    }),
+  });
   if (changes.length) {
     found(
       await AiSourceRepository.updateById(id, {

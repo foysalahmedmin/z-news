@@ -96,6 +96,23 @@ describe('updateSource', () => {
     });
   });
 
+  it('removes a selector that is left out', async () => {
+    const id = stored({ selectors: { title: 'h1', content: 'article' } });
+    await AiSourceServices.updateSource(actor, id, {
+      selectors: { content: 'article' },
+    });
+
+    expect(saved()).toMatchObject({ selectors: { content: 'article' } });
+    expect(audit).toHaveBeenCalledWith(
+      actor,
+      expect.objectContaining({
+        changes: [
+          { field: 'selectors.title', before: 'h1', after: undefined },
+        ],
+      }),
+    );
+  });
+
   it('keeps at least one address', async () => {
     const id = stored();
     await expect(
