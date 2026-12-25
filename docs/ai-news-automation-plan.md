@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| Status | Final, ready to start Phase 0. No code written yet. What the owner still has to provide is listed first in §19. |
+| Status | Phase 1 (Collector) is built on the branch `feat/ai-news-automation`. The parts of Phase 0 that need the owner are open; they are listed first in §19. Phases 2 to 4 are not started. What the built part covers is summed up in §18.1. |
 | Audience | Product owner (Part 1), backend and frontend developers (Part 2) |
 | Scope | Opt-in extra. Manual news posting is unchanged. One master switch turns the whole feature off. |
 | Repo | `z-news` pnpm monorepo (`apps/backend`, `apps/frontend`, `infra/`) |
 | File name | Kebab-case at the owner's request. `apps/backend/docs/rules.md` asks for snake_case `.md` names; the owner's request wins for this file. |
 
-**How to read this.** Part 1 takes 5 to 7 minutes and has the three key diagrams. Part 2 is the build spec. Statements about the current code name the file they come from and were checked by reading the code on `main` on 2026-12-25. Library and model facts were checked the same day against the npm registry, the package sources and the official docs, and the library behaviour this plan depends on was run locally (§0.2). What only a real API key, the real host or real articles can answer is marked **verify** and collected in §0.3 for Phase 0.
+**How to read this.** Part 1 takes 5 to 7 minutes and has the three key diagrams. Part 2 is the build spec. Statements about the current code name the file they come from and were checked by reading the code on `main` on 2026-12-25; the parts of Phase 1 are described as built. Library and model facts were checked the same day against the npm registry, the package sources and the official docs, and the library behaviour this plan depends on was run locally (§0.2). What only a real API key, the real host or real articles can answer is marked **verify** and collected in §0.3 for Phase 0.
 
 ---
 
@@ -179,13 +179,13 @@ Prices are the list prices on 2026-12-25 (Gemini 4 Carbon $4 / $20 per 1M tokens
 
 ## 10. Rollout
 
-| Phase | Contents | Effort (one full-stack developer) |
-|---|---|---|
-| 0. Spike | Docker build fixed, hosting confirmed, real sources, threshold tuning, Google billing and a paid Gemini API key, evaluation harness with the Bangla blind test across Gemini 4 Carbon, Gemini 4 Neon and Gemini Helium plus two non-Google controls, token counts per model, embedding speed on the real host, Flex reliability over 3 days | 2 weeks |
-| 1. Collector | Worker, scheduler, commands, run graph skeleton with checkpoints, sources, raw storage, admin screens for sources, schedule, runs and audit log | 2 to 3 weeks |
-| 2. Curator | Embeddings, Qdrant, stories, covered check, ranking, first version of the model router with the budget guard, queue screen, queue-review gate | 2 to 3 weeks |
-| 3. Drafter | Fallback chains and the Models screen, personas with versions, source packs, checks, drafts, publish guard, provenance panel. Pilot in shadow mode, then live with 1 slot and 5 stories a day | 2.5 to 3.5 weeks |
-| 4. Controls and scale-up | Re-run tools, metrics, alerts, feedback loop into personas, docs, full schedule | 1.5 to 2 weeks |
+| Phase | Contents | Effort (one full-stack developer) | Status |
+|---|---|---|---|
+| 0. Spike | Docker build from the repo root, hosting confirmed, real sources, threshold tuning, Google billing and a paid Gemini API key, evaluation harness with the Bangla blind test across Gemini 4 Carbon, Gemini 4 Neon and Gemini Helium plus two non-Google controls, token counts per model, embedding speed on the real host, Flex reliability over 3 days | 2 weeks | Docker files done; the rest waits for the owner (§19) |
+| 1. Collector | Worker, scheduler, commands, run graph skeleton with checkpoints, sources, raw storage, admin screens for sources, schedule, runs and audit log | 2 to 3 weeks | Built |
+| 2. Curator | Embeddings, Qdrant, stories, covered check, ranking, first version of the model router with the budget guard, queue screen, queue-review gate | 2 to 3 weeks | Not started |
+| 3. Drafter | Fallback chains and the Models screen, personas with versions, source packs, checks, drafts, publish guard, provenance panel. Pilot in shadow mode, then live with 1 slot and 5 stories a day | 2.5 to 3.5 weeks | Not started |
+| 4. Controls and scale-up | Re-run tools, metrics, alerts, feedback loop into personas, docs, full schedule | 1.5 to 2 weeks | Not started |
 
 Total: about **10 to 14 weeks**, plus 1 to 2 days of editor time for labelling and blind ratings.
 
@@ -207,7 +207,7 @@ Checked by reading `main` on 2026-12-25.
 | F4 | `createNews(user, payload)` applies the editorial policy (authors can only save `draft` or `pending`) and inserts. The model's hooks then clear the `news`, `news-headline` and `news-break` caches and, if `WEBSITE_URL` and `REVALIDATE_SECRET` are set, ask the frontend to revalidate. `ensureUniqueSlug` is private (used on update only). `emitNewsCreated` exists but nothing calls it. | `news.service.ts`, `news.model.ts`, `news.event.ts` | The DraftSink adapter makes the slug, version and workflow calls itself (§9.9). Export `ensureUniqueSlug`. The worker leaves `REVALIDATE_SECRET` empty: a draft changes nothing on the public site. |
 | F5 | `updateNews` / `updateSelfNews` save an `ArticleVersion` when title, slug or content change. | `news.service.ts` | Version 1 = the AI original; later versions are human edits. |
 | F6 | Default workflow stages are `drafting → editing → fact-checking → legal-review → publishing`. Approving the last stage publishes, whatever state the earlier stages are in. `startWorkflow` throws if the article already has a workflow and expects stages as `{stage_name, status}`. Workflow code uses MongoDB transactions. | `workflow.service.ts` | Start AI workflows at `editing`. The publish guard also covers this path (§9.9). MongoDB must be a replica set (F17). |
-| F7 | `createNotification` fans out to `audience.roles` / `user_ids`, but the recipient rows it creates carry no `metadata` (no link), and fan-out errors are only logged. The notification types are repeated in four files. The frontend polls notifications every 30 s. | `notification.service.ts`, `notification.{model,enum,type,validator}.ts`, `useUnreadNotificationCount.tsx` | Extend fan-out to accept `metadata`; add the new types in all four files. No sockets needed from the worker. |
+| F7 | `createNotification` fans out to `audience.roles` / `user_ids`, and gives the recipient rows an optional `metadata` with a link. Fan-out errors are only logged. The notification types are repeated in four files. The frontend polls notifications every 30 s. | `notification.service.ts`, `notification.{model,enum,type,validator}.ts`, `useUnreadNotificationCount.tsx` | The worker's alerts use the type `ai-alert`; every further type goes into all four files. No sockets needed from the worker. |
 | F8 | The event bus is in-process (`publish/subscribe`) and `TAppEvent` is a closed union of `news.*`, `comment.*`, `user.*` and similar names. | `src/events/event-publisher.ts` | Add `ai.*` events. They are handled inside the worker; cross-process communication goes through MongoDB. |
 | F9 | The news scheduler, which publishes `scheduled` articles, takes a 55 s Redis lock and runs without a lock when Redis is not available. | `modules/scheduler/scheduler.job.ts` | The AI scheduler relies neither on Redis nor on process guards; it locks in MongoDB. |
 | F10 | The Vercel build routes `/api/*` to `dist/serverless.js`, which starts no jobs. | `vercel.json`, `src/serverless.ts` | The worker needs a long-lived host. |
@@ -216,7 +216,7 @@ Checked by reading `main` on 2026-12-25.
 | F13 | Roles: `super-admin, admin, editor, author, contributor, subscriber, user`. `auth(...roles)` is an allow-list; a super-admin also passes wherever `admin` is allowed. | `enums/user-role.enum.ts`, `middlewares/auth.middleware.ts` | New AI routes use policy arrays that name `super-admin` explicitly. |
 | F14 | The frontend sets `timezone: "Asia/Dhaka"`; the backend has none (containers run in UTC). | `apps/frontend/src/config/settings/index.ts` | The schedule stores an explicit timezone. |
 | F15 | `<html lang="bn">`, Bangla UI strings, a bn/en toggle; News has no language field. | `app/layout.tsx` | The default publishing language is Bangla; English sources are written up in Bangla (Q7). |
-| F16 | **The production backend image cannot be built today.** Its build context is `apps/backend`, the only `pnpm-lock.yaml` is at the repo root, and the production stage runs `pnpm install --frozen-lockfile`, which stops with `ERR_PNPM_NO_LOCKFILE` (reproduced). The image already uses Node 22. | `infra/docker/Dockerfile`, `docker-compose.prod.yml` | Blocks the worker, which runs from the same image. First task of Phase 0: build from the repo root with the root lockfile. |
+| F16 | The production backend image is built from the repo root, where the only `pnpm-lock.yaml` is. It uses Node 22. | `infra/docker/Dockerfile`, `docker-compose.prod.yml` | API and worker run from the same image. A real `docker build` on the host is still to be done (**verify**, §18.1). |
 | F17 | MongoDB is not in compose; `.env.example` points to a local standalone server. Transactions (F6) need a replica set. | `.env.example` | The owner names the production MongoDB (Q2); Phase 0 confirms it is a replica set. |
 | F18 | Prometheus scrapes `/metrics`, which the app does not expose. | `infra/monitoring/prometheus.yml` | Observability goes through run documents and the admin UI (§15). |
 | F19 | Conventions: kebab-case directories, `[module].[role].ts` files, snake_case fields and payloads and query params, `T`-prefixed types, `*ValidationSchema`, `catchAsync`, `sendResponse`, `AppError`, soft delete, per-module `*.policy.ts` role arrays and `*_CACHE_PREFIX` constants (snake_case values such as `'article_version'`), `.spec.ts` in `__tests__/`, API docs in `docs/apis/`. Mongoose models use default collection names (`News` → `news`, `ArticleVersion` → `articleversions`). | `apps/backend/docs/rules.md`, `docs/structure.md`, modules | Followed throughout. New AI models set explicit snake_case `collection` names (§1.2). |
@@ -357,7 +357,7 @@ The rules are enforced with ESLint `no-restricted-imports` overrides per folder 
 
 | Port | Purpose | Default adapter | Alternatives |
 |---|---|---|---|
-| `SourceFetcher` | Listing and article fetch with robots.txt, rate limits and SSRF guard | `HttpSourceFetcher` (undici `fetch` with an address guard, `rss-parser`, `fast-xml-parser`, Readability, cheerio) | Headless-browser fetcher later; a Python extraction sidecar (Appendix A) |
+| `SourceFetcher` | Listing and article fetch with robots.txt, rate limits and SSRF guard | `HttpSourceFetcher` (undici `fetch` with an address guard, `fast-xml-parser`, `robots-parser`, Readability and jsdom) | Headless-browser fetcher later; a Python extraction sidecar (Appendix A) |
 | `ArticleStore`, `StoryStore`, `RunStore`, `GenerationStore`, `PersonaStore`, `SettingsReader`, `CommandQueue` | Persistence with conditional state transitions | `Mongo*` adapters on the `ai-*` Mongoose models | In-memory fakes for tests |
 | `VectorIndex` | Upsert, search with filter and minimum score, delete, count | `QdrantVectorIndex` (`@qdrant/js-client-rest`) | `InMemoryVectorIndex` (tests); `@langchain/qdrant` (§7.2) |
 | `Embedder` | `embedDocuments`, `embedQuery` (same shape as LangChain's `EmbeddingsInterface`) | `BgeM3Embeddings` (transformers.js) | `GeminiEmbeddings` (`gemini-embedding-2`), `OllamaEmbeddings` (§7.5) |
@@ -923,22 +923,22 @@ sequenceDiagram
 
 ### 5.1 How each source is fetched
 
-Tried in order, or forced per source:
+Tried in order; the next kind is used only when no address of the kind before it could be read:
 
 1. **RSS or Atom feeds** (`feed_urls`), conditional GET with `ETag` and `If-Modified-Since`.
 2. **News sitemaps or sitemaps** (`sitemap_urls`), preferring Google News entries (`news:publication_date`, `news:title`).
-3. **HTML listing pages** (`listing_urls` plus a link selector).
+3. **HTML listing pages** (`listing_urls`, with an optional link selector).
 
-For every new item (its URL hash is neither a `url_hash` nor an `alias_hashes[]` entry, and its host is in the source's `allowed_hosts[]`), the Collector fetches the page and extracts the body (Mozilla Readability on jsdom, or the source's `content_selector` with cheerio), canonical URL, publication time (`article:published_time`, JSON-LD `datePublished`, feed date, else fetch time with a flag), the lede (first 2 or 3 paragraphs, about 300 words), and the content kind: JSON-LD `LiveBlogPosting` or a source-configured URL pattern marks `content_kind: live`.
+For every new item (its URL hash is neither a `url_hash` nor an `alias_hashes[]` entry, and its host is in the source's `allowed_hosts[]`), the Collector fetches the page and extracts the body (the source's `selectors.content`, else Mozilla Readability; both on jsdom, which runs no scripts and loads nothing), canonical URL, publication time (`article:published_time`, JSON-LD `datePublished`, feed date, else fetch time with a flag), the lede (first 3 paragraphs, at most 300 words), the language (more than 30% Bangla letters, U+0980 to U+09FF, means `bn`), and the content kind: JSON-LD `LiveBlogPosting` or a source-configured URL pattern marks `content_kind: live`.
 
-Only items within `collector.window_hours` (default 24) are fetched, up to the source's `max_items_per_run` (default 20). Sources are fetched in `priority` order, so a slow run reaches the important outlets first.
+Only items within `collector.window_hours` (default 24) are fetched, up to the source's `max_items_per_run` (default 20). Sources are fetched in `priority` order (1 first), so a slow run reaches the important outlets first. An unchanged feed (`304`) is skipped only when the run before it left nothing over.
 
 A headless browser (Playwright) is left out until a needed source has no feed or sitemap and renders client-side. It would be a separate container (Chromium adds about 400 MB) behind the same `SourceFetcher` port.
 
 ### 5.2 Politeness and safety
 
-- **robots.txt** always respected, cached 24 h per host, `Crawl-delay` honoured. Cannot be switched off.
-- **User agent** `ZNewsBot/1.0 (+<site>/bot)` pointing to a public page with a contact, from environment variables.
+- **robots.txt** always respected, also on redirects, cached 24 h per host, `Crawl-delay` honoured. A host that answers 429 or 5xx for it is not fetched. Cannot be switched off.
+- **User agent** `ZNewsBot/1.0 (+<contact page>)`, from `SCRAPER_USER_AGENT` and `SCRAPER_CONTACT_URL` (Appendix C). The contact page must exist before the first run in production.
 - **Rate limits:** one request at a time per host, at least 2 s apart (or the crawl delay), at most `collector.max_parallel_hosts` (default 5) hosts in parallel.
 - **Address guard (SSRF).** Admins type URLs and pages can link anywhere, so every request and every redirect is checked: `http`/`https` only, ports 80 and 443, article links only on the source's `allowed_hosts[]`. An IP address in the URL is checked directly. Host names are resolved by a guarded lookup inside undici's `Agent` (`connect.lookup`), which refuses loopback, private, link-local and metadata ranges (`net.BlockList`), so the address that was checked is the address that is used. Only HTML, XML and RSS content types are read.
 - **No paywall bypass:** no cookies, no archive mirrors, no user-agent tricks.
@@ -947,41 +947,39 @@ A headless browser (Playwright) is left out until a needed source has no feed or
 
 | Field | Notes |
 |---|---|
-| `name`, `homepage_url`, `host` | URL and/or site name; `host` derived |
+| `name`, `homepage_url`, `host` | `host` is derived from the homepage, without `www`; one source per host |
 | `feed_urls[]`, `sitemap_urls[]`, `listing_urls[]` | At least one |
 | `allowed_hosts[]` | Hosts this source's articles may live on; default: the homepage host and its subdomains |
-| `fetch_method` | `auto`, `rss`, `sitemap`, `html` |
-| `selectors` | `{link, title, content, published_at, remove[]}`, optional |
-| `language` | `bn`, `en`, other; checked against a Bengali-script share heuristic (U+0980 to U+09FF above 30% means `bn`) |
-| `category_map[]`, `default_category` | `{pattern, category}` on the feed URL or article path |
-| `weight` | 0 to 1 credibility; used in ranking and written to `news.sources[].credibility` as 0 to 100 |
-| `priority` | 1 to 5; fetch order and a small rank bonus |
-| `schedule_override` | Optional: `{slots: ['08:00', ...]}` to fetch only in those slots, or `{every_n_slots: 2}` |
+| `selectors` | `{link, title, content, published_at, exclude[]}`, optional |
+| `priority` | 1 (most important) to 5, default 3; fetch order, in Phase 2 also a small rank bonus |
+| `schedule_slots[]` | Times of day at which the source is fetched; empty means every run. Manual runs take every source, and so does a source whose times are all gone from the schedule |
 | `max_items_per_run`, `max_items_per_day` | Quotas; default 20 and none |
 | `live_url_patterns[]` | Marks live blogs |
-| `terms_reviewed` | `{by, at, note}`, **required before enabling** |
+| `terms_reviewed` | `{by, at, note}`, **required before enabling**; cleared when the homepage moves to another host |
 | `is_enabled`, `paused_until` | Admin switches |
-| `health` | `{status, last_success_at, last_error_at, last_error, consecutive_failures, last_item_count}` |
+| `health` | `{status, last_success_at, last_new_item_at, last_error_at, last_error, consecutive_failures, consecutive_denials}` |
 | `feed_state[]` | `{url, etag, last_modified}` |
 | `is_deleted`, `created_by`, `updated_by` | Repo conventions; changes go to `ai_audit_logs` |
+| Phase 2: `category_map[]`, `default_category` | `{pattern, category}` on the feed URL or article path |
+| Phase 2: `weight` | 0 to 1 credibility; used in ranking and, in Phase 3, written to `news.sources[].credibility` as 0 to 100 |
 
 ### 5.4 Normalization and hashing
 
-- **Canonical URL:** lowercase scheme and host; drop default ports, fragments and tracking parameters (`utm_*`, `fbclid`, `gclid`, `igshid`, `mc_cid`, `mc_eid`, `ref`, `ref_src`, `_ga`, `amp`, `outputType=amp`); sort the rest; drop the trailing slash except on the root; punycode; prefer the page's canonical or `og:url` when on the same registrable domain or another whitelisted host.
+- **Canonical URL:** lowercase scheme and host; drop default ports, fragments and tracking parameters (`utm_*`, `fbclid`, `gclid`, `igshid`, `mc_cid`, `mc_eid`, `ref`, `ref_src`, `_ga`, `amp`, `outputType=amp`); sort the rest; drop the trailing slash except on the root; punycode; prefer the page's canonical or `og:url` when it is on one of the source's `allowed_hosts[]` and is not the front page.
 - `url_hash = sha256(normalized canonical URL)`, unique. Other URLs that led to the same article, such as a feed link that differs from the canonical one, are kept as `alias_hashes[]`, so the page is not fetched again on every run.
-- `content_hash = sha256(body normalized to Unicode NFC, whitespace collapsed, lowercased)`. NFC matters for Bangla conjuncts. Catches identical wire copy.
-- `simhash` of the body (64-bit) for near-duplicate detection (wire copy lightly edited by each outlet, §8.6).
-- Dates stored in UTC; `day_key` derived in the configured timezone.
+- Phase 2: `content_hash = sha256(body normalized to Unicode NFC, whitespace collapsed, lowercased)`. NFC matters for Bangla conjuncts. Catches identical wire copy.
+- Phase 2: `simhash` of the body (64-bit) for near-duplicate detection (wire copy lightly edited by each outlet, §8.6).
+- Dates stored in UTC; an article's `day_key` is the one of its run.
 
 ### 5.5 Paywalls and errors
 
 | Situation | Handling |
 |---|---|
 | Body under 150 words, or JSON-LD `isAccessibleForFree: false` | `content_status: partial`; can join stories, never used as a source text |
-| 401, 403 or 451 | Item `failed`. Repeated across runs: source health `blocked` and an alert (the outlet may be blocking us or its terms changed) |
-| 404, 410 | Skipped |
-| 429, 503 | Backoff with `Retry-After`; retried next run |
-| Empty extraction | Fall back to selectors; else `failed` with the reason |
+| 401, 403, 451, or refused by robots.txt | Item `failed`. When nothing of the source could be read for this reason, or because of robots.txt, in 3 runs in a row: health `blocked` and an alert |
+| 404, 410 and other 4xx | An article is skipped; a feed address counts as an error of the source |
+| 429, 503 | Two retries, with `Retry-After` up to 30 s; then the rest of the source waits for the next run |
+| Empty extraction | Selectors first, then Readability; else `failed` with the reason |
 
 ### 5.6 Source health
 
@@ -989,17 +987,17 @@ A headless browser (Playwright) is left out until a needed source has no feed or
 stateDiagram-v2
     [*] --> unchecked: source created or terms re-reviewed
     unchecked --> ok: successful fetch
-    ok --> degraded: no new items for 48 h or partial errors
-    degraded --> ok: success with new items
-    ok --> failing: 3 consecutive failed runs
+    ok --> degraded: a failed run, partial errors or no new items for 48 h
+    unchecked --> degraded: a failed run
+    degraded --> ok: success
     degraded --> failing: 3 consecutive failed runs
     failing --> ok: success
-    ok --> blocked: repeated 401, 403 or 451
-    failing --> blocked: repeated 401, 403 or 451
+    degraded --> blocked: 3 consecutive refusals
+    failing --> blocked: 3 consecutive refusals
     blocked --> unchecked: admin re-reviews terms
 ```
 
-Health is separate from the admin switches (`is_enabled`, `paused_until`). Sources are not disabled automatically unless `collector.auto_pause_failing` is on (Q15).
+Health is separate from the admin switches (`is_enabled`, `paused_until`). A `failing` source is still fetched (Q15). A `blocked` one is left alone until an admin has read its terms again, because the outlet has said no.
 
 ### 5.7 Legal and copyright notes (not legal advice; get local counsel)
 
@@ -2194,11 +2192,26 @@ LangGraph Platform, Server, Cloud and Studio are not needed.
 
 | Phase | Deliverables | Acceptance criteria | Effort |
 |---|---|---|---|
-| **0. Spike** | **Docker image builds** from the repo root (F16). Hosting of MongoDB, worker and Qdrant confirmed (F17, Q2). Scripts against 5 to 8 real outlets; 2 to 3 days of real articles. Embedding speed on the production host. 200 labelled pairs, thresholds tuned, 256 against 512 tokens, and the same pairs on `gemini-embedding-2` (§7.5). **Google setup:** a development project with a paid key and a spend cap, the production project and its billing tier (Q1). **Evaluation harness** (minimal: set, run, blind rating) and the Bangla blind test: 20 stories by `gemini-4-carbon` (`medium` and `high`), `gemini-4-neon` and `gemini-helium`, plus `claude-opus-5-6` and one open-weight model as controls, rated by 2 editors; Curator briefs on `gemini-3.5-flash-lite` against `gemini-3.1-flash-lite`. **Token counts per model.** **Real Gemini calls:** the §10.3 sketch on Carbon and 3.5 Flash-Lite, `cacheControl: OFF`, safety blocks and `RECITATION` on real crime and politics stories, Flex shed rate and latency over 3 days. | The production image builds and starts. Every **verify** item of §0.3 has an answer. Written go/no-go with default profiles, thresholds, sources and the cost redone on measured tokens. | 2 weeks |
-| **1. Collector** | `src/worker.ts`, scheduler loop, slot claim, leases, commands, `RunControl` drain. Run graph with `prepare`, `collect`, `finalize` and the checkpointer. Modules `ai-setting`, `ai-source`, `ai-run`, `ai-audit-log`, `ai-article`, `ai-command`. Collector with feeds, sitemaps, Readability, selectors, robots.txt, rate limits, address guard. Docker services. Jest allow-list (F20), ESLint import boundaries. Admin Overview, Sources, Schedule, Runs, Audit log. | Two replicas never run a slot twice over 3 days. Slots run on time in Asia/Dhaka, including a 23:30 slot started after midnight. After a 3-hour outage at most one slot runs, the others are `missed`. SIGKILL during `collect` resumes from the checkpoint with no duplicate articles. SIGTERM drains within 30 s. ≥ 95% of non-paywalled items stored with full text. robots.txt disallowed URLs and private addresses never fetched (test). Test fetch < 20 s. Emergency stop halts within 10 s, also while an index rebuild runs. | 2 to 3 weeks |
+| **0. Spike** (Docker files done, the rest open) | **Docker image builds** from the repo root (F16). Hosting of MongoDB, worker and Qdrant confirmed (F17, Q2). Scripts against 5 to 8 real outlets; 2 to 3 days of real articles. Embedding speed on the production host. 200 labelled pairs, thresholds tuned, 256 against 512 tokens, and the same pairs on `gemini-embedding-2` (§7.5). **Google setup:** a development project with a paid key and a spend cap, the production project and its billing tier (Q1). **Evaluation harness** (minimal: set, run, blind rating) and the Bangla blind test: 20 stories by `gemini-4-carbon` (`medium` and `high`), `gemini-4-neon` and `gemini-helium`, plus `claude-opus-5-6` and one open-weight model as controls, rated by 2 editors; Curator briefs on `gemini-3.5-flash-lite` against `gemini-3.1-flash-lite`. **Token counts per model.** **Real Gemini calls:** the §10.3 sketch on Carbon and 3.5 Flash-Lite, `cacheControl: OFF`, safety blocks and `RECITATION` on real crime and politics stories, Flex shed rate and latency over 3 days. | The production image builds and starts. Every **verify** item of §0.3 has an answer. Written go/no-go with default profiles, thresholds, sources and the cost redone on measured tokens. | 2 weeks |
+| **1. Collector** (built) | `src/worker.ts`, scheduler loop, slot claim, leases, commands. Run graph with `prepare`, `collect`, `finalize` and the checkpointer. Modules `ai-setting`, `ai-source`, `ai-run`, `ai-audit-log`, `ai-article`, `ai-command`. Collector with feeds, sitemaps, listing pages, Readability, selectors, robots.txt, rate limits, address guard. Docker service for the worker. ESLint import boundaries. Admin Overview, Sources, Schedule, Runs, Audit log. | Two replicas never run a slot twice over 3 days. Slots run on time in Asia/Dhaka, including a 23:30 slot started after midnight. After a 3-hour outage at most one slot runs, the others are `missed`. SIGKILL during `collect` resumes from the checkpoint with no duplicate articles. SIGTERM hands the run over within 30 s. ≥ 95% of non-paywalled items stored with full text. robots.txt disallowed URLs and private addresses never fetched (test). A test fetch ends within 45 s. Emergency stop halts within 10 s. | 2 to 3 weeks |
 | **2. Curator** | Embeddings and Qdrant adapters; `embed`, `cluster`, `cover-check`, `follow-up-check`, `rank`, `plan-queue` nodes; first version of `RoutedLlmClient` (Google profiles) with `BudgetGuard` and `ai_usage`; source families; `ai-story` module; Stories and queue screen; `queue-review` interrupt with timeout policy; reconciliation and pruning; status sync. `draft-story` is a stub that only marks stories `shadowed`, so queue, limits and review can be tested end to end. | Same-story precision ≥ 0.95 and recall ≥ 0.85 on the labelled set. Replaying a 00:00 then a 12:00 run never re-queues a story that was already taken or is covered. Three outlets carrying one wire story count as one. Quotas, limits and budget caps hold under parallel calls. `plan-only` queues no story. A review interrupt survives a worker restart; approval resumes within 5 s; the timeout policy applies. Merge and split never touch Qdrant. Qdrant killed mid-run: run `partial`, next run catches up, 0 orphan points after reconciliation. | 2 to 3 weeks |
 | **3. Drafter** | Full model registry: fallback chains, capabilities, Claude, OpenAI-compatible and Ollama branches of the factory, Models screen with `model.test`. `ai-persona` with versions, seeded personas, assignment, preview. Source packs, prompts, checks, renderer, `draft-story` subgraph, `NewsModuleDraftSink`, system user, publish guard, digest. `ai-generation` module. Provenance panel, origin filter and badge, sources editor. **Pilot:** a week in `shadow` (1 slot, 5 stories), then `live` with a 60-minute review gate. | Request-shape and router tests pass. Changing `drafter.write` to another profile, including another provider, takes effect on the next run with no deploy. A forced primary failure is written by the fallback and shown in the panel. Drafts saved with `status: draft`, `origin: ai`, sources, version 1 and a workflow at `editing`. An unchecked AI draft cannot be published by any path. One digest per run. Kill during fan-out: 0 duplicate news documents and no repeated LLM call for finished stories. One story that always fails does not stop the others. Shadow mode creates 0 news documents; promote creates exactly one. Tiny budget: no call made, stories `deferred`. A malicious source cannot inject HTML (test). Persona rollback restores the old text and generations reference exact versions. Blind ratings meet the Phase 0 bar. | 2.5 to 3.5 weeks |
 | **4. Controls and scale-up** | Re-run node and redraft tools, control map in the UI, quality metrics job, evaluation harness UI (sets, blind rating, reveal), persona review suggestions, alerts, super-admin threshold and retention UI, `docs/apis/*`, runbook (stop, drain before deploy, rebuild Qdrant, rotate keys and service accounts, add a source, add a model profile, enter a price change), tuning, full schedule. | Alerts fire in tests for each alert type. Metrics per persona version and model. Re-running `rank` on a finished run changes no drafted story. Two weeks of pilot without a P1 incident. | 1.5 to 2 weeks |
+
+**Phase 1, checked on 2026-12-25** (one machine, MongoDB replica set, one real outlet):
+
+| Criterion | State |
+|---|---|
+| Two workers, one slot | Integration test with two stores on one database: one run per slot. The 3-day run with two replicas is open (needs the host) |
+| Slot started after midnight, daylight-saving days, coalescing after an outage | Unit tests; a missed slot was also seen live, with its alert |
+| SIGKILL during `collect` | Another worker took over 4 s after the lease had ended; finished sources were skipped, no article twice |
+| SIGTERM | The worker was gone after 0.2 s; the next one went on with the run about 1 s after its start |
+| Emergency stop, cancel | 2 s and 6 to 12 s |
+| robots.txt, private addresses | Tests; private and metadata addresses also refused in the browser |
+| ≥ 95% full text | Open: needs the owner's outlets (Q3) |
+| Production image | Open: `docker build` was not possible on the development machine |
+
+**What Phase 1 leaves to later phases.** Settings, fields, node wiring and controls that only the Curator or the Drafter use come with those phases; §3 to §6 mark them. `qdrant` joins the compose file in Phase 2, where the worker's memory limit goes from 1 GB to 3 GB.
 
 ### 18.2 Risk register
 
@@ -2301,12 +2314,10 @@ Versions and licences from the npm registry on 2026-12-25. Pin exact versions in
 | `@langchain/google` | 0.2.23 | MIT | `ChatGoogle` (brings `google-auth-library ^11`, a second major next to the repo's `^10.5`) |
 | `@qdrant/js-client-rest` | 1.21.0 | Apache-2.0 | Vector index |
 | `@huggingface/transformers` | 4.3.2 | Apache-2.0 | bge-m3 in-process |
-| `undici` | 7.30.x | MIT | Address-guarded fetching, long timeouts for Flex |
-| `rss-parser` | 3.13.0 | MIT | RSS and Atom |
-| `fast-xml-parser` | 5.12.2 | MIT | Sitemaps |
+| `undici` | 7.30.5 | MIT | Address-guarded fetching, long timeouts for Flex |
+| `fast-xml-parser` | 5.12.1 | MIT | RSS, Atom and sitemaps |
 | `@mozilla/readability` | 0.6.0 | Apache-2.0 | Extraction |
-| `jsdom` | 28.1.0 (newer majors need Node ≥ 22.22) | MIT | DOM for Readability |
-| `cheerio` | 1.2.0 | MIT | Selector overrides |
+| `jsdom` | 28.1.0 (newer majors need Node ≥ 22.22) | MIT | DOM for Readability and the selectors |
 | `robots-parser` | 3.1.2 | MIT | robots.txt |
 | Optional: `@google/genai` | 3.12.0 | Apache-2.0 | Token counts in Phase 0; `gemini-embedding-2` or batch jobs if chosen |
 | Optional: `@langchain/anthropic` | 1.6.12 | MIT | `ChatAnthropic`, only with a Claude profile |
@@ -2314,7 +2325,7 @@ Versions and licences from the npm registry on 2026-12-25. Pin exact versions in
 | Optional: `@langchain/openai` | 1.9.1 | MIT | OpenAI or vLLM through an OpenAI-compatible endpoint |
 | Optional: `@langfuse/langchain` | 6.2.0 | MIT | Tracing |
 
-Only the worker loads these packages. Already present and reused: `mongodb` (checkpointer client), `zod`, `mongoose`, `redis`. Built in: `net.BlockList` (address guard), `Intl` (timezones), `crypto` (hashes). New services: `qdrant` (Apache-2.0); optional `ollama` (MIT) or vLLM (Apache-2.0). Frontend: no new dependencies.
+Installed with Phase 1: LangGraph, the checkpointer, `@langchain/core` and the six scraping packages (`undici` to `robots-parser`); the rest comes with the phase that uses it. Only the worker loads them. Already present and reused: `mongodb` (checkpointer client), `zod`, `mongoose`, `redis`. Built in: `net.BlockList` (address guard), `Intl` (timezones), `crypto` (hashes). New services: `qdrant` (Apache-2.0); optional `ollama` (MIT) or vLLM (Apache-2.0). Frontend: no new dependencies.
 
 ## Appendix C: New environment variables (worker only)
 
@@ -2395,7 +2406,6 @@ A provider whose credentials are missing is shown as unavailable in the Models s
 ## Appendix E: Existing issues seen while reading (not part of this feature)
 
 - **Every view, reaction and comment clears the News list caches**, asks the frontend to revalidate and moves the article's `updated_at` (F24). With real traffic the 30-minute cache hardly ever helps. Fix: update the counters without running the hook and with `{timestamps: false}`.
-- The production backend image cannot be built (F16). Fixed in Phase 0, because the worker needs it, but it blocks any Docker deploy of the API today.
 - Approving the last workflow stage publishes an article even if earlier stages are still open (F6). The publish guard covers AI drafts only.
 - Any role that may write news can set `fact_checked` on a manual article; `NEWS_FACT_CHECK_ROLES` is not used (F3).
 - `article-version.service.ts` `compareVersions` returns both versions side by side and does not compute a difference.
