@@ -12,11 +12,15 @@ type TPopulate = string | PopulateOptions | (string | PopulateOptions)[];
 
 // ─── Create ───────────────────────────────────────────────────────────────────
 
+// Names are unique, and a deleted one cannot be restored: free its name.
+const free = async (name?: string) => {
+  if (name) await Badge.deleteOne({ name, is_deleted: true });
+};
+
 export const create = async (
   payload: Partial<TBadge>,
 ): Promise<TBadgeDocument> => {
-  // Names are unique, and a deleted one cannot be restored: free its name.
-  await Badge.deleteOne({ name: payload.name, is_deleted: true });
+  await free(payload.name);
   return await Badge.create(payload);
 };
 
@@ -97,6 +101,7 @@ export const findByIdAndUpdate = async (
   id: string,
   payload: Partial<TBadge>,
 ): Promise<TBadgeDocument | null> => {
+  await free(payload.name);
   return await Badge.findByIdAndUpdate(id, payload, {
     new: true,
     runValidators: true,

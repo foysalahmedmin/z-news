@@ -10,11 +10,15 @@ import { TNewsHeadline, TNewsHeadlineDocument } from './news-headline.type';
 
 // ─── Create ───────────────────────────────────────────────────────────────────
 
+// An article has one entry here: the one removed earlier would block it.
+const free = async (news?: TNewsHeadline['news']) => {
+  if (news) await NewsHeadline.deleteOne({ news, is_deleted: true });
+};
+
 export const create = async (
   data: Partial<TNewsHeadline>,
 ): Promise<TNewsHeadline> => {
-  // An article has one entry here: the one removed earlier would block it.
-  await NewsHeadline.deleteOne({ news: data.news, is_deleted: true });
+  await free(data.news);
   const result = await NewsHeadline.create(data);
   return result.toObject();
 };
@@ -78,6 +82,7 @@ export const updateById = async (
   payload: Partial<TNewsHeadline>,
   filter: Record<string, unknown> = {},
 ): Promise<TNewsHeadlineDocument | null> => {
+  await free(payload.news);
   return await NewsHeadline.findOneAndUpdate({ _id: id, ...filter }, payload, {
     new: true,
     runValidators: true,

@@ -10,11 +10,15 @@ import { TNewsBreak, TNewsBreakDocument } from './news-break.type';
 
 // ─── Create ───────────────────────────────────────────────────────────────────
 
+// An article has one entry here: the one removed earlier would block it.
+const free = async (news?: TNewsBreak['news']) => {
+  if (news) await NewsBreak.deleteOne({ news, is_deleted: true });
+};
+
 export const create = async (
   data: Partial<TNewsBreak>,
 ): Promise<TNewsBreak> => {
-  // An article has one entry here: the one removed earlier would block it.
-  await NewsBreak.deleteOne({ news: data.news, is_deleted: true });
+  await free(data.news);
   const result = await NewsBreak.create(data);
   return result.toObject();
 };
@@ -78,6 +82,7 @@ export const updateById = async (
   payload: Partial<TNewsBreak>,
   filter: Record<string, unknown> = {},
 ): Promise<TNewsBreakDocument | null> => {
+  await free(payload.news);
   return await NewsBreak.findOneAndUpdate({ _id: id, ...filter }, payload, {
     new: true,
     runValidators: true,
