@@ -90,7 +90,7 @@ const FilesPage = () => {
         name="Files"
         slot={
           <Button onClick={onAdd}>
-            <Plus className="h-4 w-4" /> Add File
+            <Plus className="size-4" /> Add file
           </Button>
         }
       />

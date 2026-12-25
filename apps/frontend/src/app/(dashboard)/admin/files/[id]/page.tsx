@@ -2,6 +2,7 @@
 
 import Loader from "@/components/partials/admin/Loader";
 import PageHeader from "@/components/partials/admin/PageHeader";
+import RecordMissing from "@/components/partials/admin/RecordMissing";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import useAlert from "@/hooks/ui/useAlert";
@@ -65,14 +66,7 @@ const FilesViewPage = () => {
 
   if (isError || !data?.data) {
     return (
-      <div role="alert" className="space-y-4 py-16 text-center">
-        <p className="text-muted-foreground">
-          This file could not be opened. It may have been deleted.
-        </p>
-        <Button variant="outline" onClick={() => router.push("/admin/files")}>
-          All files
-        </Button>
-      </div>
+      <RecordMissing name="file" listUrl="/admin/files" listLabel="All files" />
     );
   }
 
