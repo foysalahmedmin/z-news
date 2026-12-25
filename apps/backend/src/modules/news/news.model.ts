@@ -1,4 +1,4 @@
-import mongoose, { Query, Schema } from 'mongoose';
+import mongoose, { Query, Schema, UpdateQuery } from 'mongoose';
 import { invalidateNamespaces } from '../../utils/cache.utils';
 import { sanitizeHtmlPaths } from '../../utils/sanitize-html';
 import { TNews, TNewsDocument, TNewsModel } from './news.type';
@@ -319,6 +319,24 @@ newsSchema.pre('aggregate', function (next) {
   next();
 });
 
+// Only `stats.*` counters change (mongoose itself adds the timestamps).
+const isCounterUpdate = (update: unknown) => {
+  const { $inc, ...others } = (update ?? {}) as Record<string, object>;
+  return (
+    !!$inc &&
+    Object.keys($inc).every((path) => path.startsWith('stats.')) &&
+    Object.values(others)
+      .flatMap((values) => Object.keys(values))
+      .every((path) => path === 'updated_at' || path === 'created_at')
+  );
+};
+
+// A view or a reaction is not an edit: `updated_at` is published as the date modified.
+newsSchema.pre('updateOne', function () {
+  const update = this.getUpdate() as UpdateQuery<TNews>;
+  if (isCounterUpdate(update)) this.setUpdate({ $inc: update.$inc });
+});
+
 // Any news write invalidates the news cache, plus headline/break caches that embed news
 // title/slug, and revalidates the frontend. Hooks cover every service, job and workflow.
 const invalidateNewsCaches = () =>
@@ -332,11 +350,16 @@ newsSchema.post(
     if (doc) await invalidateNewsCaches();
   },
 );
-// Skip no-op writes (the scheduler runs updateMany every minute).
+// Skip no-op writes (the scheduler runs updateMany every minute) and counters: every page
+// view would clear the cache. Counts in cached lists may lag behind by their TTL.
 newsSchema.post(
   ['updateOne', 'updateMany', 'deleteOne', 'deleteMany'],
-  async (result: { modifiedCount?: number; deletedCount?: number }) => {
-    if (result?.modifiedCount || result?.deletedCount) {
+  async function (result: { modifiedCount?: number; deletedCount?: number }) {
+    const query = this as unknown as Query<TNews, TNews>;
+    if (
+      (result?.modifiedCount || result?.deletedCount) &&
+      !isCounterUpdate(query.getUpdate())
+    ) {
       await invalidateNewsCaches();
     }
   },
