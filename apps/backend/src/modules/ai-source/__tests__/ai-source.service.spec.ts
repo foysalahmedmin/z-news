@@ -78,7 +78,7 @@ describe('updateSource', () => {
 
     stored({ terms_reviewed: reviewed });
     await AiSourceServices.updateSource(actor, id, { is_enabled: true });
-    expect(saved()).toMatchObject({ is_enabled: true });
+    expect(saved()).toMatchObject({ is_enabled: true, feed_state: [] });
   });
 
   it('asks for a new review when the outlet changes', async () => {

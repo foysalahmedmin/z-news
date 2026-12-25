@@ -112,6 +112,8 @@ export const updateSource = async (
     found(
       await AiSourceRepository.updateById(id, {
         ...fields,
+        // With other settings the whole feed is of interest again, changed or not.
+        feed_state: [],
         updated_by: actor._id,
       }),
     );
