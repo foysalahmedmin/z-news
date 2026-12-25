@@ -4,14 +4,23 @@ import { Button } from "@/components/ui/Button";
 import { emailVerification } from "@/services/auth.service";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-type Status = "verifying" | "success" | "error";
+const MESSAGES = {
+  verifying: { title: "ইমেইল যাচাই করা হচ্ছে...", text: "" },
+  success: {
+    title: "ইমেইল যাচাই হয়েছে",
+    text: "এখন অ্যাকাউন্টের সব সুবিধা ব্যবহার করতে পারবেন।",
+  },
+  error: {
+    title: "ইমেইল যাচাই করা যায়নি",
+    text: "লিংকটির মেয়াদ শেষ বা এটি ঠিক নয়।",
+  },
+};
 
-function VerifyEmailInner() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token") || "";
-  const [status, setStatus] = useState<Status>(() =>
+const VerifyEmailPage = () => {
+  const token = useSearchParams().get("token");
+  const [status, setStatus] = useState<keyof typeof MESSAGES>(
     token ? "verifying" : "error",
   );
 
@@ -23,50 +32,19 @@ function VerifyEmailInner() {
       .catch(() => setStatus("error"));
   }, [token]);
 
-  return (
-    <main className="max-h-screen max-w-screen overflow-x-hidden">
-      <section className="flex min-h-screen items-center justify-center px-4 py-16">
-        <div className="w-full max-w-3xl space-y-4">
-          <div className="bg-card text-card-foreground grid grid-cols-1 gap-4 rounded-md px-4 py-8 shadow lg:gap-6 lg:px-6">
-            <div className="p-6 md:p-8">
-              <div className="flex flex-col items-center gap-3 text-center">
-                {status === "verifying" && (
-                  <p className="text-muted-foreground text-balance">
-                    Verifying your email...
-                  </p>
-                )}
-                {status === "success" && (
-                  <>
-                    <h1 className="text-2xl font-bold">Email verified!</h1>
-                    <p className="text-muted-foreground text-balance">
-                      Your email has been verified successfully.
-                    </p>
-                  </>
-                )}
-                {status === "error" && (
-                  <>
-                    <h1 className="text-2xl font-bold">Verification failed</h1>
-                    <p className="text-muted-foreground text-balance">
-                      This link is invalid or has expired.
-                    </p>
-                  </>
-                )}
-                <Button asChild className="mt-2">
-                  <Link href="/auth/sign-in">Back to sign in</Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-  );
-}
+  const { title, text } = MESSAGES[status];
 
-export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={null}>
-      <VerifyEmailInner />
-    </Suspense>
+    <div className="space-y-5 text-center" role="status">
+      <h1 className="text-2xl font-bold">{title}</h1>
+      {text && <p className="text-muted-foreground">{text}</p>}
+      {status !== "verifying" && (
+        <Button asChild>
+          <Link href="/user">আমার অ্যাকাউন্ট</Link>
+        </Button>
+      )}
+    </div>
   );
-}
+};
+
+export default VerifyEmailPage;

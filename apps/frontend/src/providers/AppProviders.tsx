@@ -1,7 +1,5 @@
 "use client";
 
-import { ENV } from "@/config";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type React from "react";
 import { useState } from "react";
@@ -30,12 +28,10 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({
   );
 
   return (
-    <GoogleOAuthProvider clientId={ENV.google_client_id}>
-      <QueryClientProvider client={queryClient}>
-        {children}
-        <ToastContainer position="top-right" autoClose={3000} />
-      </QueryClientProvider>
-    </GoogleOAuthProvider>
+    <QueryClientProvider client={queryClient}>
+      {children}
+      <ToastContainer position="top-right" autoClose={3000} />
+    </QueryClientProvider>
   );
 };
 

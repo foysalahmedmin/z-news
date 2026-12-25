@@ -6,6 +6,19 @@ const apiUrl = new URL(ENV.api_url);
 
 const nextConfig: NextConfig = {
   // output: "export",
+  // Old addresses, still used by saved links and by e-mails already sent.
+  redirects: async () => [
+    {
+      source: "/reset-password",
+      destination: "/auth/reset-password",
+      permanent: true,
+    },
+    {
+      source: "/verify-email",
+      destination: "/auth/verify-email",
+      permanent: true,
+    },
+  ],
   images: {
     // unoptimized: true,
     remotePatterns: [

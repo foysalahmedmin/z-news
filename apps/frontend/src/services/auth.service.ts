@@ -1,4 +1,4 @@
-import api from "@/lib/api";
+import api, { setAccessToken } from "@/lib/api";
 import type {
   AuthResponse,
   ChangePasswordPayload,
@@ -66,10 +66,15 @@ export async function refreshToken(): Promise<AuthResponse> {
 export async function changePassword(
   payload: ChangePasswordPayload,
 ): Promise<AuthResponse> {
+  // credentials: as for signIn, the refresh_token cookie is replaced.
   const response = await api.patch("/api/auth/change-password", payload, {
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
   });
-  return response.data as AuthResponse;
+  const result = response.data as AuthResponse;
+  // The change ends every session; this one goes on with a new token.
+  if (result.data?.token) setAccessToken(result.data.token);
+  return result;
 }
 
 // POST - Forget Password

@@ -1,3 +1,4 @@
+import { STAFF_ROLES } from "@/config";
 import { items } from "@/data/admin-menu-items";
 import type { TItem } from "@/types/route-menu.type";
 import type { TUserState } from "@/types/state.type";
@@ -43,10 +44,6 @@ function buildRoutePatterns(
 }
 
 const ROUTE_PATTERNS = buildRoutePatterns(items);
-
-// Roles allowed into the /admin area at all (backend UserRole minus
-// subscriber/user). Anything else is turned away before per-route checks.
-const STAFF_ROLES = ["super-admin", "admin", "editor", "author", "contributor"];
 
 // Prefix match, so paths missing from the menu (e.g. content-templates/add)
 // inherit the roles of their nearest menu ancestor instead of having none.
