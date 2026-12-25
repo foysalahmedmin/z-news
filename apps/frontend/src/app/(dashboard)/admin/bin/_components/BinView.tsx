@@ -6,6 +6,11 @@ import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
 import useAlert from "@/hooks/ui/useAlert";
 import {
+  deleteAiSourcePermanent,
+  fetchAiSources,
+  restoreAiSource,
+} from "@/services/admin-ai-automation.service";
+import {
   deleteCategoryPermanent,
   fetchCategories,
   restoreCategory,
@@ -35,6 +40,7 @@ import {
   fetchFiles,
   restoreFile,
 } from "@/services/file.service";
+import type { TAiSource } from "@/types/admin-ai-automation.type";
 import type { TCategory } from "@/types/admin-category.type";
 import type { TComment } from "@/types/admin-comment.type";
 import type { TEvent } from "@/types/admin-event.type";
@@ -67,6 +73,7 @@ const TABS = [
   ["comments", "Comments"],
   ["files", "Files"],
   ["users", "Users"],
+  ["sources", "Sources"],
 ] as const;
 
 type TTab = (typeof TABS)[number][0];
@@ -130,6 +137,16 @@ const BINS: Record<TTab, TBinTab> = {
       _id: user._id,
       title: user.name,
       detail: `${user.email}, ${user.role}`,
+    }),
+  },
+  sources: {
+    fetch: fetchAiSources,
+    restore: restoreAiSource,
+    remove: deleteAiSourcePermanent,
+    toItem: (source: TAiSource) => ({
+      _id: source._id,
+      title: source.name,
+      detail: source.host,
     }),
   },
 };
