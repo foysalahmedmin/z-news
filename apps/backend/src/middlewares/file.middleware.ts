@@ -49,12 +49,20 @@ export const SAFE_UPLOAD_EXTENSIONS: Record<string, string> = {
 };
 
 const file = (...files: TFile[]) => {
-  // 🚨 Disable file system in serverless (Vercel)
+  // Vercel has no disk to keep files on: read the form fields, refuse the files.
   if (process.env.VERCEL === '1') {
-    return (req: Request, _res: Response, next: NextFunction) => {
+    const fieldsOnly = multer().none();
+    return (req: Request, res: Response, next: NextFunction) => {
       req.files = {};
-      console.warn('File upload disabled in this environment');
-      next();
+      fieldsOnly(req, res, (err: unknown) =>
+        next(
+          err &&
+            new AppError(
+              httpStatus.SERVICE_UNAVAILABLE,
+              'This server cannot store uploaded files',
+            ),
+        ),
+      );
     };
   }
 

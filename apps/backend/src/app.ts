@@ -50,7 +50,13 @@ app.use(log);
 
 // Static file serving for uploads. helmet() above sends X-Content-Type-Options: nosniff on
 // these responses, so an upload is never sniffed and rendered as HTML.
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// The site is another origin than the API, so its pages must be allowed to show them.
+app.use(
+  '/uploads',
+  helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }),
+  express.static(path.join(__dirname, '../uploads')),
+  notfound,
+);
 
 // API routes
 app.use('/api', router, notfound);
