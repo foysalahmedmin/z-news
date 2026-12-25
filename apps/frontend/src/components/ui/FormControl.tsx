@@ -71,10 +71,16 @@ const FormControlRoot: React.FC<FormControlProps> = ({
     <Comp
       data-as={as}
       disabled={disabled || isLoading}
-      className={cn(formControlVariants({ variant, size, className }), {
-        "select-arrow pe-9": as === "select" && !props.multiple,
-        [cn("loading", loadingClassName)]: isLoading,
-      })}
+      className={cn(
+        formControlVariants({ variant, size }),
+        // The heights above are for one line.
+        as === "textarea" && "h-auto min-h-24 py-2 md:h-auto",
+        className,
+        {
+          "select-arrow pe-9": as === "select" && !props.multiple,
+          [cn("loading", loadingClassName)]: isLoading,
+        },
+      )}
       {...props}
     />
   );

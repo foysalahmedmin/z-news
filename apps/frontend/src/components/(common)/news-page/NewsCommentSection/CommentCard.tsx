@@ -137,7 +137,6 @@ const CommentCard: React.FC<CommentCardProps> = ({
                 as="textarea"
                 name="content"
                 aria-label="মন্তব্য সম্পাদনা"
-                className="h-auto min-h-24 py-2 md:h-auto"
                 defaultValue={content}
                 maxLength={1000}
                 autoFocus

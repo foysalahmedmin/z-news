@@ -159,7 +159,7 @@ const CreatePollForm = ({
             <FormControl
               as="textarea"
               id="poll-description"
-              className="h-16 py-2"
+              className="min-h-16"
               placeholder="Optional context for this poll"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -319,7 +319,7 @@ const ExistingPoll = ({
             <FormControl
               as="textarea"
               id="poll-edit-description"
-              className="h-16 py-2"
+              className="min-h-16"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />

@@ -80,7 +80,6 @@ const ReadingListForm: React.FC<ReadingListFormProps> = ({ list, onClose }) => {
         <FormControl
           as="textarea"
           id="list-description"
-          className="h-20 py-2 md:h-20"
           aria-invalid={!!errors.description}
           {...register("description", {
             maxLength: {

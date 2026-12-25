@@ -128,7 +128,7 @@ const Form: React.FC<{ profile: TUserProfile }> = ({ profile }) => {
         <FormControl
           as="textarea"
           id="bio"
-          className="h-28 py-2 md:h-28"
+          className="min-h-28"
           aria-invalid={!!errors.bio}
           {...register("bio", tooLong(500, "৫০০ অক্ষরের মধ্যে লিখুন।"))}
         />

@@ -77,7 +77,6 @@ const CommentForm: React.FC<CommentFormProps> = ({
         name="content"
         aria-label={parentId ? "আপনার উত্তর" : "আপনার মন্তব্য"}
         placeholder={parentId ? "উত্তর লিখুন" : "মন্তব্য লিখুন"}
-        className="h-auto min-h-24 py-2 md:h-auto"
         maxLength={1000}
         autoFocus={!!parentId}
         required

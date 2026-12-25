@@ -80,7 +80,7 @@ const ContactForm: React.FC = () => {
         <FormControl
           as="textarea"
           id="message"
-          className="h-40 py-2 md:h-40"
+          className="min-h-40"
           aria-invalid={!!errors.message}
           {...register("message", RULES.message)}
         />
