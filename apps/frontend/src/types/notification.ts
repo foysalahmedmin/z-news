@@ -14,7 +14,8 @@ export type TType =
   | "reaction"
   | "comment"
   | "reply"
-  | "announcement";
+  | "announcement"
+  | "ai-alert";
 
 export type TNotification = {
   _id: string;

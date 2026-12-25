@@ -14,7 +14,8 @@ export type TType =
   | 'reaction'
   | 'comment'
   | 'reply'
-  | 'announcement';
+  | 'announcement'
+  | 'ai-alert';
 
 export type TNotification = {
   _id?: Types.ObjectId;
@@ -23,7 +24,8 @@ export type TNotification = {
   type: TType;
   priority?: TPriority;
   channels: TChannel[];
-  sender: Types.ObjectId | string;
+  // Alerts of the AI worker have no sender.
+  sender?: Types.ObjectId | string;
   expires_at?: Date;
   status?: TStatus;
   is_deleted?: boolean;

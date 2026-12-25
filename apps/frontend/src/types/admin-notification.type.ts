@@ -16,7 +16,8 @@ export type TNotificationType =
   | "reaction"
   | "comment"
   | "reply"
-  | "announcement";
+  | "announcement"
+  | "ai-alert";
 
 export type TNotificationPriority = "low" | "medium" | "high" | "urgent";
 export type TNotificationChannel = "web" | "push" | "email";

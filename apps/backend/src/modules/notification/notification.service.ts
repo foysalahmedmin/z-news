@@ -11,6 +11,7 @@ import {
 import { sendEmail } from '../../utils/send-email';
 import { News } from '../news/news.model';
 import { NotificationRecipient } from '../notification-recipient/notification-recipient.model';
+import { TNotificationMetadata } from '../notification-recipient/notification-recipient.type';
 import { UserProfile } from '../user-profile/user-profile.model';
 import { User } from '../user/user.model';
 import * as NotificationRepository from './notification.repository';
@@ -39,6 +40,8 @@ const recallPermanent = async (ids: string[]) => {
 
 export const createNotification = async (
   data: TNotification,
+  // What every recipient gets with it, such as the page to open.
+  metadata?: TNotificationMetadata,
 ): Promise<TNotification> => {
   const result = await NotificationRepository.create(data);
 
@@ -63,6 +66,7 @@ export const createNotification = async (
           notification: result._id,
           recipient: recipientId,
           is_read: false,
+          ...(metadata && { metadata }),
         }));
 
         await NotificationRecipient.insertMany(recipients);

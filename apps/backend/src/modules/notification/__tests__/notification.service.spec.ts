@@ -112,6 +112,23 @@ describe('Notification Service', () => {
       expect(Notification.create).toHaveBeenCalledWith(mockNotification);
       expect(result).toEqual(mockNotification);
     });
+
+    it('should give every recipient the page to open', async () => {
+      (Notification.create as jest.Mock).mockResolvedValue(mockNotificationDoc);
+      (User.find as jest.Mock).mockResolvedValue([{ _id: 'admin' }]);
+
+      await NotificationService.createNotification(
+        { ...mockNotification, audience: { roles: ['admin'] } },
+        { url: '/admin/ai-automation/runs' },
+      );
+
+      expect(NotificationRecipient.insertMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          recipient: 'admin',
+          metadata: { url: '/admin/ai-automation/runs' },
+        }),
+      ]);
+    });
   });
 
   describe('sendNewsNotification', () => {

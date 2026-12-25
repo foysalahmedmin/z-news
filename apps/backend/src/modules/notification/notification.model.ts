@@ -32,6 +32,7 @@ const notificationSchema = new Schema<TNotificationDocument>(
         'comment',
         'reply',
         'announcement',
+        'ai-alert',
       ],
     },
 
@@ -50,7 +51,9 @@ const notificationSchema = new Schema<TNotificationDocument>(
     sender: {
       type: Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: function (this: TNotification) {
+        return this.type !== 'ai-alert';
+      },
     },
 
     expires_at: {

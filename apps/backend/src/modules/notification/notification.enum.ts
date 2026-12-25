@@ -28,4 +28,5 @@ export enum NotificationType {
   COMMENT = 'comment',
   REPLY = 'reply',
   ANNOUNCEMENT = 'announcement',
+  AI_ALERT = 'ai-alert',
 }
