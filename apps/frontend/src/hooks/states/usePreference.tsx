@@ -1,6 +1,6 @@
 import type { TPreferenceState } from "@/types/state.type";
-import { deleteCookie, getCookie, setCookie } from "cookies-next";
-import { useCallback, useEffect, useState } from "react";
+import { getCookie, setCookie } from "cookies-next";
+import { useSyncExternalStore } from "react";
 
 const COOKIE_KEY = "preference";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -8,90 +8,68 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const initial: TPreferenceState = {
   theme: "light",
   direction: "ltr",
-  language: "en",
   sidebar: "expanded",
-  header: "expanded",
-  layout: "vertical",
+};
+
+// One store for the whole page, so every switch shows the same choice.
+let current: TPreferenceState | undefined;
+const listeners = new Set<() => void>();
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+const getPreference = () => {
+  if (!current) {
+    try {
+      const saved = JSON.parse((getCookie(COOKIE_KEY) as string) || "{}");
+      current = { ...initial, ...saved } as TPreferenceState;
+    } catch {
+      current = initial;
+    }
+  }
+  return current;
+};
+
+const savePreference = (changes: Partial<TPreferenceState>) => {
+  current = { ...getPreference(), ...changes };
+  setCookie(COOKIE_KEY, JSON.stringify(current), {
+    path: "/",
+    maxAge: COOKIE_MAX_AGE,
+  });
+
+  // The same rule as the head script in app/layout.tsx.
+  const isDark =
+    current.theme === "dark" ||
+    (current.theme === "system" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const root = document.documentElement;
+  root.classList.toggle("dark", isDark);
+  root.classList.toggle("light", !isDark);
+  root.dir = current.direction;
+
+  listeners.forEach((listener) => listener());
 };
 
 const usePreference = () => {
-  const [preference, setPreference] = useState<TPreferenceState>(initial);
-
-  // Load from cookies on mount
-  useEffect(() => {
-    const cookieValue = getCookie(COOKIE_KEY);
-    if (cookieValue) {
-      try {
-        const parsed = JSON.parse(cookieValue as string);
-        setPreference((prev) => ({ ...prev, ...parsed }));
-      } catch {
-        // Ignore JSON parse errors
-      }
-    }
-  }, []);
-
-  const savePreference = useCallback(
-    (newPreference: Partial<TPreferenceState>) => {
-      const updated = { ...preference, ...newPreference };
-      setPreference(updated);
-      setCookie(COOKIE_KEY, JSON.stringify(updated), {
-        path: "/",
-        maxAge: COOKIE_MAX_AGE,
-      });
-    },
-    [preference],
+  const preference = useSyncExternalStore(
+    subscribe,
+    getPreference,
+    () => initial,
   );
-
-  // Individual setters
-  const setTheme = (theme: TPreferenceState["theme"]) =>
-    savePreference({ theme });
-  const setDirection = (direction: TPreferenceState["direction"]) =>
-    savePreference({ direction });
-  const setLanguage = (language: TPreferenceState["language"]) =>
-    savePreference({ language });
-  const setSidebar = (sidebar: TPreferenceState["sidebar"]) =>
-    savePreference({ sidebar });
-  const setHeader = (header: TPreferenceState["header"]) =>
-    savePreference({ header });
-  const setLayout = (layout: TPreferenceState["layout"]) =>
-    savePreference({ layout });
-
-  // Reset to default
-  const reset = () => {
-    deleteCookie(COOKIE_KEY, { path: "/" });
-    setPreference(initial);
-  };
-
-  // Toggle helpers
-  const toggleTheme = () => {
-    const order: TPreferenceState["theme"][] = ["light", "dark", "system"];
-    const nextIndex = (order.indexOf(preference.theme) + 1) % order.length;
-    setTheme(order[nextIndex]);
-  };
-
-  const toggleDirection = () =>
-    setDirection(preference.direction === "ltr" ? "rtl" : "ltr");
-
-  const toggleLanguage = () =>
-    setLanguage(preference.language === "en" ? "bn" : "en");
-
-  const toggleSidebar = () =>
-    setSidebar(preference.sidebar === "expanded" ? "compact" : "expanded");
 
   return {
     preference,
-    setPreference,
-    reset,
-    setTheme,
-    setDirection,
-    setLanguage,
-    setSidebar,
-    setHeader,
-    setLayout,
-    toggleTheme,
-    toggleDirection,
-    toggleLanguage,
-    toggleSidebar,
+    setTheme: (theme: TPreferenceState["theme"]) => savePreference({ theme }),
+    setDirection: (direction: TPreferenceState["direction"]) =>
+      savePreference({ direction }),
+    setSidebar: (sidebar: TPreferenceState["sidebar"]) =>
+      savePreference({ sidebar }),
+    toggleSidebar: () =>
+      savePreference({
+        sidebar: preference.sidebar === "expanded" ? "compact" : "expanded",
+      }),
   };
 };
 

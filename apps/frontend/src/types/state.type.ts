@@ -12,10 +12,8 @@ export type TUserState = {
 };
 
 export type TPreferenceState = {
-  theme?: "light" | "dark" | "system" | "semi-dark";
-  direction?: "ltr" | "rtl";
-  language?: "en" | "bn";
-  sidebar?: "expanded" | "compact";
-  header?: "expanded" | "compact";
-  layout?: "vertical" | "horizontal";
+  /** "semi-dark": a light page with a dark admin sidebar. */
+  theme: "light" | "dark" | "system" | "semi-dark";
+  direction: "ltr" | "rtl";
+  sidebar: "expanded" | "compact";
 };

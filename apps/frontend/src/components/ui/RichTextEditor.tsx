@@ -538,7 +538,14 @@ const RichTextEditor = ({
     <>
       <div className="rounded-md border p-2">
         <BlockNoteView
-          theme={preference?.theme === "dark" ? "dark" : "light"}
+          // Without a theme the editor follows the device.
+          theme={
+            preference.theme === "system"
+              ? undefined
+              : preference.theme === "dark"
+                ? "dark"
+                : "light"
+          }
           editor={blockNoteEditor}
           slashMenu={false}
           onChange={() => {

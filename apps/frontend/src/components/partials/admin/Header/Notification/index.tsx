@@ -1,6 +1,5 @@
 "use client";
 
-import useSetting from "@/components/partials/admin/hooks/useSetting";
 import {
   Drawer,
   DrawerBackdrop,
@@ -11,6 +10,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/Drawer";
+import usePreference from "@/hooks/states/usePreference";
 import useUnreadNotificationCount from "@/hooks/useUnreadNotificationCount";
 import { cn, formatTimeAgo } from "@/lib/utils";
 import { fetchNotificationRecipientsBySelf } from "@/services/notification-recipient.service";
@@ -63,7 +63,7 @@ const RecentNotificationItem: React.FC<{ item: TNotificationRecipient }> = ({
 };
 
 const Notification: React.FC = () => {
-  const { setting } = useSetting();
+  const { preference } = usePreference();
 
   const [isOpen, setIsOpen] = useState(false);
   const { count } = useUnreadNotificationCount();
@@ -94,7 +94,7 @@ const Notification: React.FC = () => {
         <DrawerBackdrop />
         <DrawerContent
           className="flex h-screen w-80 max-w-[90vw] flex-col"
-          side={setting.direction == "rtl" ? "left" : "right"}
+          side={preference.direction == "rtl" ? "left" : "right"}
         >
           <DrawerHeader className="h-16 border-b">
             <DrawerTitle className="uppercase">Notification</DrawerTitle>
@@ -126,7 +126,7 @@ const Notification: React.FC = () => {
               className="flex items-center gap-2 hover:underline"
             >
               View All Notifications{" "}
-              {setting.direction === "ltr" ? (
+              {preference.direction === "ltr" ? (
                 <MoveRight strokeWidth={1} />
               ) : (
                 <MoveLeft strokeWidth={1} />

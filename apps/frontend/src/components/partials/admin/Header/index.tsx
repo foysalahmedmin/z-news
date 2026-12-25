@@ -1,7 +1,7 @@
 "use client";
 
-import useSetting from "@/components/partials/admin/hooks/useSetting";
 import { Button } from "@/components/ui/Button";
+import usePreference from "@/hooks/states/usePreference";
 import { cn } from "@/lib/utils";
 import { AlignLeft, AlignRight, Menu, MoveLeft, MoveRight } from "lucide-react";
 import React, { memo } from "react";
@@ -17,9 +17,9 @@ interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = memo(
   ({ className, isMobileOpen, onToggleMobile }) => {
-    const { setting, toggleSidebar } = useSetting();
-    const isRtl = setting.direction === "rtl";
-    const isCompact = setting.sidebar === "compact";
+    const { preference, toggleSidebar } = usePreference();
+    const isRtl = preference.direction === "rtl";
+    const isCompact = preference.sidebar === "compact";
 
     const getDesktopIcon = () => {
       if (isCompact) {

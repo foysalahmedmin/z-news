@@ -1,6 +1,5 @@
 "use client";
 
-import useSetting from "@/components/partials/admin/hooks/useSetting";
 import { Button } from "@/components/ui/Button";
 import {
   Drawer,
@@ -11,6 +10,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/Drawer";
+import usePreference from "@/hooks/states/usePreference";
 import { cn } from "@/lib/utils";
 import { Settings as SettingsIcon } from "lucide-react";
 import { useState } from "react";
@@ -19,7 +19,7 @@ import { SettingOption } from "./Options";
 type SettingName = "theme" | "direction" | "sidebar";
 
 const Settings = () => {
-  const { setting } = useSetting();
+  const { preference } = usePreference();
   const [isOpen, setIsOpen] = useState(false);
   const settingOptions: SettingName[] = ["theme", "direction", "sidebar"];
 
@@ -39,7 +39,7 @@ const Settings = () => {
         <DrawerBackdrop />
         <DrawerContent
           className="flex h-screen w-80 max-w-[90vw] flex-col"
-          side={setting.direction == "rtl" ? "left" : "right"}
+          side={preference.direction == "rtl" ? "left" : "right"}
         >
           <DrawerHeader className="h-16 border-b">
             <DrawerTitle className="uppercase">Settings</DrawerTitle>
@@ -50,15 +50,15 @@ const Settings = () => {
             <div className="bg-muted text-muted-foreground mb-4 flex flex-wrap items-center gap-2 rounded p-4 text-left text-sm">
               <div className="flex items-center gap-1">
                 <span className="capitalize">Theme:</span>
-                <strong className="capitalize">{setting.theme};</strong>
+                <strong className="capitalize">{preference.theme};</strong>
               </div>
               <div className="flex items-center gap-1">
                 <span className="capitalize">Direction:</span>
-                <strong className="uppercase">{setting.direction};</strong>
+                <strong className="uppercase">{preference.direction};</strong>
               </div>
               <div className="flex items-center gap-1">
                 <span className="capitalize">Sidebar:</span>
-                <strong className="capitalize">{setting.sidebar};</strong>
+                <strong className="capitalize">{preference.sidebar};</strong>
               </div>
             </div>
 

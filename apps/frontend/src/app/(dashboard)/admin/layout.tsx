@@ -1,25 +1,24 @@
 "use client";
 
 import AdminHeader from "@/components/partials/admin/Header";
-import { AdminSettingProvider } from "@/components/partials/admin/hooks/useSetting";
-import useSetting from "@/components/partials/admin/hooks/useSetting";
 import AdminLoader from "@/components/partials/admin/Loader";
 import AdminSettings from "@/components/partials/admin/Setting";
 import AdminSidebar from "@/components/partials/admin/Sidebar";
+import usePreference from "@/hooks/states/usePreference";
 import { useSidebar } from "@/hooks/ui/useSidebar";
 import { cn } from "@/lib/utils";
 import React, { Suspense } from "react";
 
-// Ported from apps/adminpanel's `CommonLayout.tsx` (react-router `<Outlet/>`
-// based layout). This is the persistent chrome — sidebar, header and the
-// floating settings drawer — that every `/admin/*` page renders inside.
-// `/admin/*` is already gated by middleware (see apps/frontend/src/middleware.ts),
-// so no auth-guard logic lives here.
-const AdminShell = ({ children }: { children: React.ReactNode }) => {
-  const { setting } = useSetting();
+// The chrome around every `/admin/*` page. Access is checked in src/proxy.ts.
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { preference } = usePreference();
   const { isMobileOpen, toggleMobile, closeMobile } = useSidebar();
 
-  const isCompact = setting.sidebar === "compact";
+  const isCompact = preference.sidebar === "compact";
 
   return (
     <div className="bg-background flex h-screen w-screen overflow-hidden">
@@ -54,7 +53,7 @@ const AdminShell = ({ children }: { children: React.ReactNode }) => {
               "translate-x-0": isMobileOpen,
             },
             {
-              dark: setting.theme === "semi-dark",
+              dark: preference.theme === "semi-dark",
             },
           )}
         >
@@ -80,17 +79,5 @@ const AdminShell = ({ children }: { children: React.ReactNode }) => {
       {/* Settings Drawer */}
       <AdminSettings />
     </div>
-  );
-};
-
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <AdminSettingProvider>
-      <AdminShell>{children}</AdminShell>
-    </AdminSettingProvider>
   );
 }

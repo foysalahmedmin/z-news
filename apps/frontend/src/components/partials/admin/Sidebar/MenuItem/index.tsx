@@ -1,8 +1,8 @@
 "use client";
 
-import useSetting from "@/components/partials/admin/hooks/useSetting";
 import { Badge } from "@/components/ui/Badge";
 import Icon from "@/components/ui/Icon";
+import usePreference from "@/hooks/states/usePreference";
 import { cn } from "@/lib/utils";
 import type { TProcessedMenu } from "@/types/route-menu.type";
 import { ChevronRight, Dot } from "lucide-react";
@@ -39,8 +39,8 @@ const Comp: React.FC<{
 };
 
 const MenuItem: React.FC<Props> = ({ item }) => {
-  const { setting } = useSetting();
-  const isCompact = setting.sidebar === "compact";
+  const { preference } = usePreference();
+  const isCompact = preference.sidebar === "compact";
 
   const pathname = usePathname();
   const { menuType, name: label, path, badges, children } = item || {};

@@ -1,16 +1,16 @@
 "use client";
 
-import useSetting from "@/components/partials/admin/hooks/useSetting";
+import usePreference from "@/hooks/states/usePreference";
 import { cn } from "@/lib/utils";
 import React, { useEffect, useState } from "react";
 
 // ----------------- Theme Options -----------------
 
 export const ThemeOptionSystem = () => {
-  const { setting, setTheme } = useSetting();
+  const { preference, setTheme } = usePreference();
   return (
     <ThemeOptionLayout
-      isActive={setting.theme === "system"}
+      isActive={preference.theme === "system"}
       label="System"
       theme="system"
       onClick={() => setTheme("system")}
@@ -19,10 +19,10 @@ export const ThemeOptionSystem = () => {
 };
 
 export const ThemeOptionLight = () => {
-  const { setting, setTheme } = useSetting();
+  const { preference, setTheme } = usePreference();
   return (
     <ThemeOptionLayout
-      isActive={setting.theme === "light"}
+      isActive={preference.theme === "light"}
       label="Light"
       theme="light"
       onClick={() => setTheme("light")}
@@ -31,10 +31,10 @@ export const ThemeOptionLight = () => {
 };
 
 export const ThemeOptionDark = () => {
-  const { setting, setTheme } = useSetting();
+  const { preference, setTheme } = usePreference();
   return (
     <ThemeOptionLayout
-      isActive={setting.theme === "dark"}
+      isActive={preference.theme === "dark"}
       label="Dark"
       theme="dark"
       onClick={() => setTheme("dark")}
@@ -43,10 +43,10 @@ export const ThemeOptionDark = () => {
 };
 
 export const ThemeOptionSemiDark = () => {
-  const { setting, setTheme } = useSetting();
+  const { preference, setTheme } = usePreference();
   return (
     <ThemeOptionLayout
-      isActive={setting.theme === "semi-dark"}
+      isActive={preference.theme === "semi-dark"}
       label="Semi Dark"
       theme="semi-dark"
       onClick={() => setTheme("semi-dark")}
@@ -135,11 +135,11 @@ const ThemeOptionLayout: React.FC<ThemeOptionLayoutProps> = ({
 // ----------------- Direction Options -----------------
 
 const DirectionLTR = () => {
-  const { setting, setDirection } = useSetting();
+  const { preference, setDirection } = usePreference();
   return (
     <DirectionOption
       label="LTR"
-      isActive={setting.direction === "ltr"}
+      isActive={preference.direction === "ltr"}
       icon="→"
       onClick={() => setDirection("ltr")}
     />
@@ -147,11 +147,11 @@ const DirectionLTR = () => {
 };
 
 const DirectionRTL = () => {
-  const { setting, setDirection } = useSetting();
+  const { preference, setDirection } = usePreference();
   return (
     <DirectionOption
       label="RTL"
-      isActive={setting.direction === "rtl"}
+      isActive={preference.direction === "rtl"}
       icon="←"
       onClick={() => setDirection("rtl")}
     />
@@ -194,10 +194,10 @@ const DirectionOption: React.FC<DirectionOptionProps> = ({
 // ----------------- Sidebar Options -----------------
 
 const SidebarExpanded = () => {
-  const { setting, setSidebar } = useSetting();
+  const { preference, setSidebar } = usePreference();
   return (
     <SidebarOption
-      isActive={setting.sidebar === "expanded"}
+      isActive={preference.sidebar === "expanded"}
       label="Expanded"
       leftWidth="w-1/4"
       rightWidth="w-3/4"
@@ -207,10 +207,10 @@ const SidebarExpanded = () => {
 };
 
 const SidebarCompact = () => {
-  const { setting, setSidebar } = useSetting();
+  const { preference, setSidebar } = usePreference();
   return (
     <SidebarOption
-      isActive={setting.sidebar === "compact"}
+      isActive={preference.sidebar === "compact"}
       label="Compact"
       leftWidth="w-1/8"
       rightWidth="w-7/8"
