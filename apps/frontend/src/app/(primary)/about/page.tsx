@@ -1,13 +1,16 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = { title: "আমাদের সম্পর্কে" };
+
 const AboutPage = () => {
   return (
-    <section className="container mx-auto px-4 py-10 md:py-16">
+    <section className="container py-6 md:py-10">
       <div className="mx-auto max-w-3xl space-y-8">
         <header className="space-y-3">
-          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            আমাদের সম্পর্কে
-          </h1>
+          <h1 className="text-2xl font-bold md:text-3xl">আমাদের সম্পর্কে</h1>
           <p className="text-muted-foreground">
-            Z-News একটি আধুনিক সংবাদমাধ্যম প্লাটফর্ম যা নির্ভরযোগ্যতা, গতি
+            Z-News একটি আধুনিক সংবাদমাধ্যম প্ল্যাটফর্ম যা নির্ভরযোগ্যতা, গতি
             এবং পাঠকের অভিজ্ঞতাকে অগ্রাধিকার দেয়। প্রযুক্তির সহায়তায় সংবাদ
             পরিবেশনের নতুন দিগন্ত উন্মোচনে নিয়মিত কাজ চালিয়ে যাচ্ছে।
           </p>
@@ -29,7 +32,7 @@ const AboutPage = () => {
         </div>
 
         <section className="space-y-3">
-          <h2 className="text-2xl font-semibold">আমাদের লক্ষ্য</h2>
+          <h2 className="text-xl font-semibold">আমাদের লক্ষ্য</h2>
           <p>
             লক্ষ্য হচ্ছে সংবাদমাধ্যমকে আরও নির্ভরযোগ্য, দ্রুত এবং
             প্রযুক্তিনির্ভর রূপ দেওয়া। এজন্য:
@@ -42,9 +45,15 @@ const AboutPage = () => {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-2xl font-semibold">যোগাযোগ</h2>
+          <h2 className="text-xl font-semibold">যোগাযোগ</h2>
           <p>
-            যেকোনো মতামত, পরামর্শ বা সহযোগিতা অত্যন্ত মূল্যবান। যোগাযোগ পাতায়
+            যেকোনো মতামত, পরামর্শ বা সহযোগিতা অত্যন্ত মূল্যবান।{" "}
+            <Link
+              href="/contact"
+              className="font-semibold underline underline-offset-4"
+            >
+              যোগাযোগ পাতায়
+            </Link>{" "}
             বার্তা পাঠিয়ে সরাসরি দলের সাথে যুক্ত হওয়া যায়, যা সংবাদ পরিবেশনের
             মান উন্নত করতে সহায়তা করে।
           </p>
