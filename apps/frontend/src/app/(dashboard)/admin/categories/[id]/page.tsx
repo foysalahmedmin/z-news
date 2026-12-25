@@ -27,8 +27,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import CategoriesDataTableSection from "../_components/CategoriesDataTableSection";
-import CategoryAddModal from "../_components/CategoryAddModal";
-import CategoryEditModal from "../_components/CategoryEditModal";
+import CategoryModal from "../_components/CategoryModal";
 import CategoryInfoSection from "./_components/CategoryInfoSection";
 import CategoryOverviewSection from "./_components/CategoryOverviewSection";
 
@@ -39,11 +38,8 @@ const CategoriesDetailsPage = () => {
   const params = useParams<{ id: string }>();
   const id = params?.id;
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditAddModalOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<TCategory>(
-    {} as TCategory,
-  );
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editing, setEditing] = useState<TCategory>();
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["category", id],
@@ -51,13 +47,9 @@ const CategoriesDetailsPage = () => {
     enabled: Boolean(id),
   });
 
-  const onOpenAddModal = () => {
-    setIsAddModalOpen(true);
-  };
-
-  const onOpenEditModal = (category: TCategory) => {
-    setSelectedCategory(category);
-    setIsEditAddModalOpen(true);
+  const openForm = (category?: TCategory) => {
+    setEditing(category);
+    setIsFormOpen(true);
   };
 
   const subcategory_update_mutation = useMutation({
@@ -142,11 +134,11 @@ const CategoriesDetailsPage = () => {
                   isLoading={isLoading}
                   isError={isError}
                   slot={
-                    <Button variant="outline" onClick={onOpenAddModal}>
+                    <Button variant="outline" onClick={() => openForm()}>
                       Add subcategory
                     </Button>
                   }
-                  onEdit={onOpenEditModal}
+                  onEdit={openForm}
                   onDelete={onDelete}
                   onToggleFeatured={onToggleFeatured}
                 />
@@ -156,20 +148,12 @@ const CategoriesDetailsPage = () => {
         </Tabs>
       </Card>
 
-      <CategoryAddModal
-        isOpen={isAddModalOpen}
-        setIsOpen={setIsAddModalOpen}
-        default={{
-          category: data?.data?._id,
-          sequence: data?.data?.children?.length || 0,
-        }}
-        mutationKey={["category", data?.data?._id || ""]}
-      />
-      <CategoryEditModal
-        default={selectedCategory}
-        isOpen={isEditModalOpen}
-        setIsOpen={setIsEditAddModalOpen}
-        mutationKey={["category", data?.data?._id || ""]}
+      <CategoryModal
+        isOpen={isFormOpen}
+        setIsOpen={setIsFormOpen}
+        category={editing}
+        parent={id}
+        sequence={(data?.data?.children?.length || 0) + 1}
       />
     </div>
   );

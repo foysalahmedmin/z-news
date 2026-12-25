@@ -21,11 +21,11 @@ const categorySchema = new Schema<TCategoryDocument>(
     },
     slug: {
       type: String,
-      required: [true, 'Code is required'],
+      required: [true, 'Slug is required'],
       unique: true,
       trim: true,
-      minlength: [1, 'Code must be at least 1 character'],
-      maxlength: [20, 'Code cannot exceed 20 characters'],
+      minlength: [1, 'Slug must be at least 1 character'],
+      maxlength: [50, 'Slug cannot exceed 50 characters'],
     },
     description: {
       type: String,

@@ -11,7 +11,11 @@ export const createCategoryValidationSchema = z.object({
   body: z.object({
     category: idSchema.optional(),
     icon: z.string().optional(),
-    name: z.string().trim().min(2, 'Name must be at least 2 characters'),
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Name must be at least 2 characters')
+      .max(50, 'Name cannot exceed 50 characters'),
     slug: z
       .string()
       .min(1, 'Slug is required')
@@ -24,7 +28,8 @@ export const createCategoryValidationSchema = z.object({
     sequence: z
       .number({ invalid_type_error: 'Sequence must be a number' })
       .int('Sequence must be an integer')
-      .nonnegative('Sequence must be 0 or greater'),
+      .min(1, 'Sequence must be 1 or greater')
+      .max(100, 'Sequence must be 100 or less'),
     status: statusEnum.optional(),
     tags: z.array(z.string().min(1)).optional(),
     layout: z.string().optional().default('default').optional(),
@@ -39,7 +44,12 @@ export const updateCategoryValidationSchema = z.object({
   body: z.object({
     category: idSchema.optional(),
     icon: z.string().optional(),
-    name: z.string().min(2, 'Name must be at least 2 characters').optional(),
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Name must be at least 2 characters')
+      .max(50, 'Name cannot exceed 50 characters')
+      .optional(),
     slug: z
       .string()
       .min(1, 'Slug is required')
@@ -53,7 +63,8 @@ export const updateCategoryValidationSchema = z.object({
     sequence: z
       .number({ invalid_type_error: 'Sequence must be a number' })
       .int('Sequence must be an integer')
-      .nonnegative('Sequence must be 0 or greater')
+      .min(1, 'Sequence must be 1 or greater')
+      .max(100, 'Sequence must be 100 or less')
       .optional(),
     status: statusEnum.optional(),
     tags: z.array(z.string().min(1)).optional(),

@@ -21,8 +21,7 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import CategoriesDataTableSection from "./_components/CategoriesDataTableSection";
 import CategoriesStatisticsSection from "./_components/CategoriesStatisticsSection";
-import CategoryAddModal from "./_components/CategoryAddModal";
-import CategoryEditModal from "./_components/CategoryEditModal";
+import CategoryModal from "./_components/CategoryModal";
 
 // Ported from apps/adminpanel's src/pages/(common)/CategoriesPage/index.tsx.
 // activeBreadcrumbs from useMenu() (Redux) -> handled internally by
@@ -36,20 +35,12 @@ const CategoriesPage = () => {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("sequence");
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditAddModalOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editing, setEditing] = useState<TCategory>();
 
-  const [selectedCategory, setSelectedCategory] = useState<TCategory>(
-    {} as TCategory,
-  );
-
-  const onOpenAddModal = () => {
-    setIsAddModalOpen(true);
-  };
-
-  const onOpenEditModal = (category: TCategory) => {
-    setSelectedCategory(category);
-    setIsEditAddModalOpen(true);
+  const openForm = (category?: TCategory) => {
+    setEditing(category);
+    setIsFormOpen(true);
   };
 
   const update_mutation = useMutation({
@@ -123,8 +114,8 @@ const CategoriesPage = () => {
       <PageHeader
         name="Categories"
         slot={
-          <Button onClick={() => onOpenAddModal()}>
-            <Plus className="h-4 w-4" /> Add Category
+          <Button onClick={() => openForm()}>
+            <Plus className="size-4" /> Add category
           </Button>
         }
       />
@@ -135,7 +126,7 @@ const CategoriesPage = () => {
             data={data?.data || []}
             isLoading={isLoading}
             isError={isError}
-            onEdit={onOpenEditModal}
+            onEdit={openForm}
             onDelete={onDelete}
             onToggleFeatured={onToggleFeatured}
             state={{
@@ -152,15 +143,11 @@ const CategoriesPage = () => {
           />
         </CardContent>
       </Card>
-      <CategoryAddModal
-        isOpen={isAddModalOpen}
-        setIsOpen={setIsAddModalOpen}
-        default={{ sequence: data?.meta?.total || data?.data?.length || 0 }}
-      />
-      <CategoryEditModal
-        default={selectedCategory}
-        isOpen={isEditModalOpen}
-        setIsOpen={setIsEditAddModalOpen}
+      <CategoryModal
+        isOpen={isFormOpen}
+        setIsOpen={setIsFormOpen}
+        category={editing}
+        sequence={(data?.meta?.total || 0) + 1}
       />
     </div>
   );
