@@ -160,6 +160,58 @@ export const items: TItem[] = [
     name: "Article Templates",
   },
   {
+    roles: ["super-admin", "admin", "editor"],
+    menuType: "title",
+    name: "AI Automation",
+  },
+  {
+    roles: ["super-admin", "admin", "editor"],
+    icon: "activity",
+    path: "ai-automation",
+    name: "Overview",
+  },
+  {
+    roles: ["super-admin", "admin", "editor"],
+    icon: "globe",
+    path: "ai-automation/sources",
+    name: "Sources",
+    routeType: "layout",
+    menuType: "item-without-children",
+    children: [
+      { index: true, name: "Sources", menuType: "invisible" },
+      { path: ":id", menuType: "invisible" },
+      {
+        roles: ["super-admin", "admin"],
+        path: "add",
+        menuType: "invisible",
+      },
+    ],
+  },
+  {
+    roles: ["super-admin", "admin", "editor"],
+    icon: "calendar-clock",
+    path: "ai-automation/schedule",
+    name: "Schedule",
+  },
+  {
+    roles: ["super-admin", "admin", "editor"],
+    icon: "list",
+    path: "ai-automation/runs",
+    name: "Runs",
+    routeType: "layout",
+    menuType: "item-without-children",
+    children: [
+      { index: true, name: "Runs", menuType: "invisible" },
+      { path: ":id", menuType: "invisible" },
+    ],
+  },
+  {
+    roles: ["super-admin", "admin"],
+    icon: "shield",
+    path: "ai-automation/audit-log",
+    name: "Audit Log",
+  },
+  {
     roles: ["super-admin", "admin"],
     menuType: "title",
     name: "Activities",
