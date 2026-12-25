@@ -1,5 +1,6 @@
 /* eslint-disable no-console */
 import { Document, FilterQuery, Model, PopulateOptions, Query } from 'mongoose';
+import { searchPattern } from '../utils/search-pattern';
 
 interface QueryParams {
   search?: string;
@@ -70,11 +71,7 @@ class AppQueryFind<T> {
   }
 
   search(applicableFields: (keyof T)[]): this {
-    // Search text is literal: "(" or "?" must not become a (broken) regex.
-    const searchValue = String(this.query_params.search ?? '').replace(
-      /[.*+?^${}()|[\]\\]/g,
-      '\\$&',
-    );
+    const searchValue = searchPattern(this.query_params.search);
     if (searchValue) {
       this.search_filter = {
         $or: applicableFields.map((field) => ({

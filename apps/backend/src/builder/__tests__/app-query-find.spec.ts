@@ -57,6 +57,20 @@ describe('AppQueryFind', () => {
     });
   });
 
+  it('finds য় in both of its Unicode spellings, whichever one was typed', () => {
+    for (const typed of ['জাতী\u09DF', 'জাতী\u09AF\u09BC']) {
+      const q = new AppQueryFind(Model, { search: typed }).search(['title']);
+      const { $and } = q.query.getFilter() as unknown as {
+        $and: [{ $or: [{ title: { $regex: string } }] }];
+      };
+      const regex = new RegExp($and[0].$or[0].title.$regex);
+
+      expect('জাতী\u09DF সংসদ').toMatch(regex);
+      expect('জাতী\u09AF\u09BC সংসদ').toMatch(regex);
+      expect('জাতী\u09AF সংসদ').not.toMatch(regex);
+    }
+  });
+
   it('paginates by default (20) and caps the limit at 100', () => {
     const byDefault = new AppQueryFind(Model, {}).paginate();
     expect(byDefault.query.getOptions()).toMatchObject({ limit: 20, skip: 0 });
