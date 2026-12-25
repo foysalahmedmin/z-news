@@ -44,6 +44,12 @@ type TDeps = {
   onTick?: () => void;
 };
 
+// '2026-12-25T14:20@Asia/Dhaka' reads '2026-12-25 14:20 Asia/Dhaka'.
+const nameOf = (slot_key: string) =>
+  slot_key.startsWith('manual:')
+    ? 'a run started by hand'
+    : slot_key.replace('T', ' ').replace('@', ' ');
+
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
@@ -164,7 +170,7 @@ export const createScheduler = ({
       await notifier.alert({
         title:
           missed.length > 1 ? 'AI runs were missed' : 'An AI run was missed',
-        message: `Nobody could start them in time: ${missed.join(', ')}`,
+        message: `The AI worker was not running or still busy: ${missed.map(nameOf).join(', ')}`,
         url: RUNS_URL,
       });
     }
