@@ -2,151 +2,166 @@
 
 import Loader from "@/components/partials/admin/Loader";
 import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 import { fetchBulkNews } from "@/services/admin-news.service";
+import type { TNews } from "@/types/admin-news.type";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
-// Ported from apps/adminpanel's
-// `components/(common)/news-articles-page/NewsArticlesCalendarSection`.
-// The original used `date-fns` (eachDayOfInterval/endOfMonth/format/
-// isSameDay/startOfMonth); date-fns isn't a dependency of apps/frontend
-// (only pulled in transitively by react-day-picker's own bundle), so the
-// handful of helpers actually used are reimplemented here with native
-// `Date`/`Intl` — same pattern already used by apps/frontend's
-// `lib/utils.ts` for `formatDistanceToNow`.
-function startOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), 1);
-}
+// "2026-12-25", in the viewer's own time zone.
+const toDay = (date: Date | string) =>
+  new Date(date).toLocaleDateString("en-CA");
 
-function endOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
-}
-
-function eachDayOfInterval(start: Date, end: Date): Date[] {
-  const days: Date[] = [];
-  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-  while (cursor <= last) {
-    days.push(new Date(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return days;
-}
-
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
-function formatMonthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatMonthTitle(date: Date): string {
-  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
+const Item = ({ news }: { news: TNews }) => (
+  <Link
+    href={`/admin/news-articles/${news._id}`}
+    title={news.title}
+    className="hover:bg-muted flex items-center gap-2 rounded px-1 text-sm max-md:min-h-11 md:gap-1.5 md:py-0.5 md:text-xs"
+  >
+    <span
+      className={cn(
+        "bg-accent size-1.5 shrink-0 rounded-full",
+        news.status === "published" ? "success" : "warning",
+      )}
+    />
+    <span className="max-md:line-clamp-2 md:truncate">{news.title}</span>
+  </Link>
+);
 
 const NewsArticlesCalendarSection = () => {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
 
-  const { data: newsData, isLoading } = useQuery({
-    queryKey: ["news-calendar", formatMonthKey(currentMonth)],
+  const move = (by: number) =>
+    setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
+
+  const length = new Date(
+    month.getFullYear(),
+    month.getMonth() + 1,
+    0,
+  ).getDate();
+  const days = Array.from(
+    { length },
+    (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1),
+  );
+  const from = toDay(days[0]);
+  const to = toDay(days[length - 1]);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["news_articles", "calendar", from],
+    // shortcut: 100 articles a month (the API's page limit), load by week when
+    // a month holds more.
     queryFn: () =>
       fetchBulkNews({
-        published_at_gte: startOfMonth(currentMonth).toISOString(),
-        published_at_lte: endOfMonth(currentMonth).toISOString(),
+        published_at_gte: from,
+        published_at_lte: to,
+        sort: "published_at",
         limit: 100,
       }),
   });
 
-  if (isLoading) return <Loader />;
-
-  const newsItems = newsData?.data || [];
-  const days = eachDayOfInterval(
-    startOfMonth(currentMonth),
-    endOfMonth(currentMonth),
-  );
-
-  const prevMonth = () =>
-    setCurrentMonth(
-      new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1),
-    );
-  const nextMonth = () =>
-    setCurrentMonth(
-      new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1),
-    );
+  const byDay = days.map((date) => ({
+    date,
+    day: toDay(date),
+    items: (data?.data || []).filter(
+      ({ published_at }) => published_at && toDay(published_at) === toDay(date),
+    ),
+  }));
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">{formatMonthTitle(currentMonth)}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">
+          {month.toLocaleDateString("en-US", {
+            month: "long",
+            year: "numeric",
+          })}
+        </h2>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={prevMonth}>
-            <ChevronLeft className="h-4 w-4" />
+          <Button
+            variant="outline"
+            shape="icon"
+            size="none"
+            className="border-border size-11 md:size-9"
+            onClick={() => move(-1)}
+            aria-label="Previous month"
+          >
+            <ChevronLeft className="size-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={nextMonth}>
-            <ChevronRight className="h-4 w-4" />
+          <Button
+            variant="outline"
+            shape="icon"
+            size="none"
+            className="border-border size-11 md:size-9"
+            onClick={() => move(1)}
+            aria-label="Next month"
+          >
+            <ChevronRight className="size-4" />
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-7 border-t border-l">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-          <div
-            key={day}
-            className="bg-muted/30 text-muted-foreground border-r border-b p-2 text-center text-xs font-bold uppercase"
-          >
-            {day}
+      {isLoading ? (
+        <Loader />
+      ) : (
+        <>
+          {/* Phones: the days that have articles, one under the other. */}
+          <div className="space-y-4 md:hidden">
+            {byDay.every(({ items }) => !items.length) && (
+              <p className="text-muted-foreground py-6 text-center text-sm">
+                No articles this month.
+              </p>
+            )}
+            {byDay
+              .filter(({ items }) => items.length)
+              .map(({ date, day, items }) => (
+                <section key={day}>
+                  <h3 className="text-muted-foreground border-b pb-1 text-sm">
+                    {date.toLocaleDateString("en-US", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </h3>
+                  {items.map((news) => (
+                    <Item key={news._id} news={news} />
+                  ))}
+                </section>
+              ))}
           </div>
-        ))}
 
-        {/* Empty cells for padding */}
-        {Array.from({ length: days[0].getDay() }).map((_, i) => (
-          <div
-            key={`empty-${i}`}
-            className="bg-muted/10 min-h-[120px] border-r border-b"
-          />
-        ))}
-
-        {days.map((day) => {
-          const dayNews = newsItems.filter(
-            (n) =>
-              n.published_at &&
-              // `published_at` is typed `Date` in admin-news.type.ts but the
-              // API actually returns an ISO string; `String()` normalizes
-              // either shape for the `Date` constructor.
-              isSameDay(new Date(String(n.published_at)), day),
-          );
-          return (
-            <div
-              key={day.toISOString()}
-              className="hover:bg-muted/5 min-h-[120px] border-r border-b p-1 transition-colors"
-            >
-              <span className="p-1 px-2 text-sm font-semibold opacity-60">
-                {day.getDate()}
-              </span>
-              <div className="mt-1 max-h-[80px] space-y-1 overflow-y-auto">
-                {dayNews.map((n) => (
-                  <div
-                    key={n._id}
-                    className="bg-card truncate rounded border px-1.5 py-0.5 text-[10px] leading-tight hover:shadow-sm"
-                    title={n.title}
-                  >
-                    <span
-                      className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${n.status === "published" ? "bg-green-500" : "bg-orange-500"}`}
-                    />
-                    {n.title}
-                  </div>
-                ))}
+          <div className="grid grid-cols-7 border-s border-t max-md:hidden">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+              <div
+                key={day}
+                className="text-muted-foreground border-e border-b p-2 text-center text-xs font-medium"
+              >
+                {day}
               </div>
-            </div>
-          );
-        })}
-      </div>
+            ))}
+            {byDay.map(({ date, day, items }, i) => (
+              <div
+                key={day}
+                style={i ? undefined : { gridColumnStart: date.getDay() + 1 }}
+                className="min-h-28 min-w-0 border-e border-b p-1"
+              >
+                <span className="text-muted-foreground px-1 text-xs">
+                  {date.getDate()}
+                </span>
+                <div className="max-h-28 overflow-y-auto">
+                  {items.map((news) => (
+                    <Item key={news._id} news={news} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 };

@@ -252,7 +252,7 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
       // Update news first
       const role = user?.info?.role;
       const newsResponse =
-        role && ["super-admin", "admin"].includes(role)
+        role && ["super-admin", "admin", "editor"].includes(role)
           ? await updateNews(newsId!, data)
           : await updateSelfNews(newsId!, data);
 
