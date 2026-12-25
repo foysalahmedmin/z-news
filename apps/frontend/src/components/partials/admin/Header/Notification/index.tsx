@@ -80,12 +80,15 @@ const Notification: React.FC = () => {
     <div className="flex h-full items-center">
       <button
         onClick={() => setIsOpen(true)}
-        className="relative pr-1"
-        aria-label="Notifications"
+        type="button"
+        className="relative inline-flex size-11 cursor-pointer items-center justify-center"
+        aria-label={
+          count > 0 ? `Notifications, ${count} unread` : "Notifications"
+        }
       >
-        <BellIcon className="size-6 cursor-pointer" />
+        <BellIcon className="size-5" />
         {count > 0 && (
-          <span className="bg-accent text-accent-foreground absolute -top-1 right-0 inline-flex h-4 min-w-4 transform items-center justify-center rounded-full px-1 text-xs">
+          <span className="danger bg-accent text-accent-foreground absolute end-0.5 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] leading-none font-medium">
             {count > 99 ? "99+" : count}
           </span>
         )}
@@ -93,12 +96,12 @@ const Notification: React.FC = () => {
       <Drawer isOpen={isOpen} setIsOpen={setIsOpen} asPortal side="right">
         <DrawerBackdrop />
         <DrawerContent
-          className="flex h-screen w-80 max-w-[90vw] flex-col"
+          className="flex h-dvh w-80 max-w-[90vw] flex-col"
           side={preference.direction == "rtl" ? "left" : "right"}
         >
           <DrawerHeader className="h-16 border-b">
-            <DrawerTitle className="uppercase">Notification</DrawerTitle>
-            <DrawerCloseTrigger className="size-8 rounded-full" />
+            <DrawerTitle>Notifications</DrawerTitle>
+            <DrawerCloseTrigger className="-me-2.5 size-11" />
           </DrawerHeader>
 
           <DrawerBody className="flex-1 overflow-y-auto">
@@ -123,13 +126,14 @@ const Notification: React.FC = () => {
           <DrawerFooter className="flex h-16 items-center justify-center border-t">
             <Link
               href={"/admin/notifications"}
-              className="flex items-center gap-2 hover:underline"
+              onClick={() => setIsOpen(false)}
+              className="flex h-11 items-center gap-2 text-sm font-medium hover:underline"
             >
-              View All Notifications{" "}
+              View all notifications{" "}
               {preference.direction === "ltr" ? (
-                <MoveRight strokeWidth={1} />
+                <MoveRight className="size-4" />
               ) : (
-                <MoveLeft strokeWidth={1} />
+                <MoveLeft className="size-4" />
               )}
             </Link>
           </DrawerFooter>

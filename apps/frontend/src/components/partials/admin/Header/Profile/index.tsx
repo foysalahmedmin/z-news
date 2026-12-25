@@ -1,97 +1,65 @@
 "use client";
 
-import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator } from "@/components/ui/Dropdown";
+import Avatar from "@/components/ui/Avatar";
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownItem,
+  DropdownSeparator,
+} from "@/components/ui/Dropdown";
 import useUser from "@/hooks/states/useUser";
-import { LogOut, User, UserIcon } from "lucide-react";
+import { LogOut, User } from "lucide-react";
 import Link from "next/link";
-
 import React from "react";
-import { userImageUrl } from "@/utils/userImageUrl";
 
 const Profile: React.FC = () => {
-
   const { user, clearUser } = useUser();
-  const { image: imageFileName, name, email, role } = user?.info || {};
-
-  const image = userImageUrl(imageFileName);
+  const { image, name, email, role } = user?.info || {};
 
   const [isOpen, setIsOpen] = React.useState(false);
 
-  const handleLogout = () => clearUser("/auth/sign-in");
+  if (!user?.isAuthenticated && !user?.info?._id) return null;
 
   return (
-    <>
-      {(user?.isAuthenticated || user?.info?._id) && (
-        <div className="h-full">
-          <button
-            onClick={() => setIsOpen(true)}
-            className="flex items-center gap-2 px-2 py-1"
-          >
-            <div className="hidden text-end md:block">
-              <div className="text-sm font-semibold">{name}</div>
-              <div className="text-muted-foreground text-xs font-bold capitalize">
-                {role}
-              </div>
-            </div>
-            <div className="bg-accent text-accent-foreground flex size-10 items-center justify-center overflow-hidden rounded-md">
-              {image ? (
-                <img
-                  src={image}
-                  alt={name}
-                  width={40}
-                  height={40}
-                  className="object-cover"
-                />
-              ) : (
-                <UserIcon className="size-6" />
-              )}
-            </div>
-          </button>
-          <Dropdown className="" isOpen={isOpen} setIsOpen={setIsOpen}>
-            <DropdownContent className="top-4 right-0 w-60">
-              <div className="flex items-center gap-2 px-2 py-1">
-                <div className="bg-accent text-accent-foreground flex size-10 items-center justify-center overflow-hidden rounded-md">
-                  {image ? (
-                    <img
-                      src={image}
-                      alt={name}
-                      width={40}
-                      height={40}
-                      className="object-cover"
-                    />
-                  ) : (
-                    <UserIcon className="size-6" />
-                  )}
-                </div>
-                <div>
-                  <div className="text-sm font-medium">{name}</div>
-                  <div className="text-muted-foreground text-xs">{email}</div>
-                </div>
-              </div>
-              <DropdownSeparator />
-              <DropdownItem className="hover:bg-muted">
-                <Link
-                  href="/admin/user/profile"
-                  className="flex items-center gap-2"
-                >
-                  <User className="size-4" />
-                  Profile
-                </Link>
-              </DropdownItem>
-              <DropdownItem className="flex cursor-pointer items-center gap-2 text-red-700 hover:bg-red-500/15">
-                <div
-                  onClick={handleLogout}
-                  className="flex size-full items-center gap-2"
-                >
-                  <LogOut className="size-4" />
-                  Sign out
-                </div>
-              </DropdownItem>
-            </DropdownContent>
-          </Dropdown>
+    <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        aria-label="My account"
+        aria-expanded={isOpen}
+        className="flex h-11 cursor-pointer items-center gap-2 ps-2"
+      >
+        <span className="hidden text-end md:block">
+          <span className="block text-sm font-semibold">{name}</span>
+          <span className="text-muted-foreground block text-xs font-bold capitalize">
+            {role}
+          </span>
+        </span>
+        <Avatar name={name} image={image} size={36} />
+      </button>
+      <DropdownContent className="right-0 left-auto w-64">
+        <div className="px-4 py-2">
+          <div className="truncate text-sm font-medium">{name}</div>
+          <div className="text-muted-foreground truncate text-xs">{email}</div>
         </div>
-      )}
-    </>
+        <DropdownSeparator />
+        <Link
+          href="/admin/user/profile"
+          onClick={() => setIsOpen(false)}
+          className="hover:bg-muted flex min-h-11 items-center gap-2 rounded-md px-4 text-sm"
+        >
+          <User className="size-4" />
+          Profile
+        </Link>
+        <DropdownItem
+          onClick={() => clearUser("/auth/sign-in")}
+          className="text-destructive flex min-h-11 items-center gap-2"
+        >
+          <LogOut className="size-4" />
+          Sign out
+        </DropdownItem>
+      </DropdownContent>
+    </Dropdown>
   );
 };
 

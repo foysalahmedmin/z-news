@@ -86,11 +86,13 @@ const ThemeOptionLayout: React.FC<ThemeOptionLayoutProps> = ({
   const appliedTheme = theme === "system" ? systemTheme : theme;
 
   return (
-    <label
+    <button
+      type="button"
+      aria-pressed={isActive}
       className={cn(
-        "aspect-video cursor-pointer rounded-lg border-2 p-2 transition-all",
+        "aspect-video cursor-pointer rounded-lg border-2 p-2 transition-colors",
         {
-          "border-primary text-primary": isActive,
+          "border-accent text-accent": isActive,
         },
       )}
       onClick={onClick}
@@ -125,10 +127,10 @@ const ThemeOptionLayout: React.FC<ThemeOptionLayoutProps> = ({
           </div>
         </div>
       </div>
-      <h5 className="mt-2 text-center text-xs font-medium uppercase">
+      <span className="mt-2 block text-center text-xs font-medium">
         {label}
-      </h5>
-    </label>
+      </span>
+    </button>
   );
 };
 
@@ -172,11 +174,13 @@ const DirectionOption: React.FC<DirectionOptionProps> = ({
   onClick,
 }) => {
   return (
-    <label
+    <button
+      type="button"
+      aria-pressed={isActive}
       className={cn(
-        `aspect-video cursor-pointer rounded-lg border-2 p-2 transition-all`,
+        "aspect-video cursor-pointer rounded-lg border-2 p-2 transition-colors",
         {
-          "border-primary text-primary": isActive,
+          "border-accent text-accent": isActive,
         },
       )}
       onClick={onClick}
@@ -184,10 +188,10 @@ const DirectionOption: React.FC<DirectionOptionProps> = ({
       <div className="text-foreground bg-muted flex h-full w-full items-center justify-center rounded">
         <div className="text-2xl">{icon}</div>
       </div>
-      <h5 className="mt-2 text-center text-xs font-medium uppercase">
+      <span className="mt-2 block text-center text-xs font-medium">
         {label}
-      </h5>
-    </label>
+      </span>
+    </button>
   );
 };
 
@@ -235,11 +239,13 @@ const SidebarOption: React.FC<SidebarOptionProps> = ({
   onClick,
 }) => {
   return (
-    <label
+    <button
+      type="button"
+      aria-pressed={isActive}
       className={cn(
-        `aspect-video cursor-pointer rounded-lg border-2 p-2 transition-all`,
+        "aspect-video cursor-pointer rounded-lg border-2 p-2 transition-colors",
         {
-          "border-primary text-primary": isActive,
+          "border-accent text-accent": isActive,
         },
       )}
       onClick={onClick}
@@ -248,10 +254,10 @@ const SidebarOption: React.FC<SidebarOptionProps> = ({
         <div className={`${leftWidth} bg-muted-foreground/10 rounded-l`}></div>
         <div className={`${rightWidth} rounded-r`}></div>
       </div>
-      <h5 className="mt-2 text-center text-xs font-medium uppercase">
+      <span className="mt-2 block text-center text-xs font-medium">
         {label}
-      </h5>
-    </label>
+      </span>
+    </button>
   );
 };
 
@@ -298,7 +304,7 @@ export const SettingOption: React.FC<{ name: SettingName }> = ({ name }) => {
 
   return (
     <div className="mb-8">
-      <h3 className="mb-4 text-lg font-semibold capitalize">{name} Settings</h3>
+      <h3 className="mb-3 font-semibold capitalize">{name}</h3>
       <div className="grid grid-cols-2 gap-4">
         {nameOptionsMap[name].map((option) => (
           <NameOption key={option} name={name} option={option} />

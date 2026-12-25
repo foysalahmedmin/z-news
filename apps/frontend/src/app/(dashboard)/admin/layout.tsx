@@ -2,9 +2,10 @@
 
 import AdminHeader from "@/components/partials/admin/Header";
 import AdminLoader from "@/components/partials/admin/Loader";
-import AdminSettings from "@/components/partials/admin/Setting";
+
 import AdminSidebar from "@/components/partials/admin/Sidebar";
 import usePreference from "@/hooks/states/usePreference";
+import useDialog from "@/hooks/ui/useDialog";
 import { useSidebar } from "@/hooks/ui/useSidebar";
 import { cn } from "@/lib/utils";
 import React, { Suspense } from "react";
@@ -19,13 +20,14 @@ export default function AdminLayout({
   const { isMobileOpen, toggleMobile, closeMobile } = useSidebar();
 
   const isCompact = preference.sidebar === "compact";
+  const sidebarRef = useDialog<HTMLElement>(isMobileOpen, closeMobile);
 
   return (
-    <div className="bg-background flex h-screen w-screen overflow-hidden">
+    <div className="bg-background flex h-dvh w-full overflow-hidden">
       {/* Mobile Overlay */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300 lg:hidden",
+          "fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 lg:hidden",
           isMobileOpen
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0",
@@ -37,21 +39,25 @@ export default function AdminLayout({
       {/* Sidebar Container */}
       <div className="relative z-50 lg:z-0">
         <aside
+          ref={sidebarRef}
+          tabIndex={-1}
+          // A tapped link opens its page, so the menu on top of it goes away.
+          onClick={(e) =>
+            (e.target as Element).closest("a[href]") && closeMobile()
+          }
           className={cn(
-            "group/sidebar bg-card text-card-foreground fixed start-0 top-0 bottom-0 h-full border-r shadow-lg",
-            "transform transition-transform duration-300 ease-in-out",
-            "w-full max-w-80 lg:relative lg:translate-x-0 lg:shadow-none",
+            "group/sidebar bg-card text-card-foreground fixed start-0 top-0 bottom-0 h-full border-e outline-none",
+            "transition-[translate,visibility] duration-300 ease-in-out",
+            "w-[85%] max-w-80 lg:visible lg:relative lg:translate-x-0",
             // Desktop compact behavior
-            "lg:w-80 lg:transition-[width] lg:duration-300",
+            "lg:w-72 lg:transition-[width] lg:duration-300",
             {
-              "lg:w-20 lg:hover:w-80": isCompact,
-              "lg:hover:shadow-xl": isCompact,
+              "lg:w-20 lg:hover:w-72 lg:hover:shadow-xl lg:has-focus-visible:w-72":
+                isCompact,
             },
-            // Mobile behavior
-            {
-              "-translate-x-full": !isMobileOpen,
-              "translate-x-0": isMobileOpen,
-            },
+            // Closed on phones: off screen, and out of reach of the keyboard
+            !isMobileOpen &&
+              "invisible -translate-x-full rtl:translate-x-full lg:rtl:translate-x-0",
             {
               dark: preference.theme === "semi-dark",
             },
@@ -75,9 +81,6 @@ export default function AdminLayout({
           </div>
         </main>
       </div>
-
-      {/* Settings Drawer */}
-      <AdminSettings />
     </div>
   );
 }

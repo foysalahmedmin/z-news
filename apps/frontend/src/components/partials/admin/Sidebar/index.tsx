@@ -20,7 +20,7 @@ const Sidebar: React.FC<SidebarProps> = memo(({ className, onClose }) => {
       {/* Header */}
       <header
         className={cn(
-          "bg-card/50 flex h-16 items-center justify-between border-b px-4 backdrop-blur-sm lg:h-20",
+          "flex h-16 items-center justify-between border-b px-4 lg:h-20",
         )}
       >
         {/* Logo Section */}
@@ -56,28 +56,21 @@ const Sidebar: React.FC<SidebarProps> = memo(({ className, onClose }) => {
 
         {/* Mobile Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-md",
-            "hover:bg-muted/80 transition-all duration-200 active:scale-95",
-            "text-muted-foreground hover:text-foreground",
-            "lg:hidden",
-          )}
-          aria-label="Close navigation"
+          className="hover:bg-muted -me-2 flex size-11 items-center justify-center rounded-md lg:hidden"
+          aria-label="Close menu"
         >
-          <X size={18} />
+          <X className="size-5" />
         </button>
       </header>
 
       {/* Navigation Content */}
       <nav
-        className={cn(
-          "flex-1 overflow-x-hidden overflow-y-auto",
-          "scrollbar-thin scrollbar-track-transparent scrollbar-thumb-muted",
-          "px-4 py-6",
-        )}
+        aria-label="Admin"
+        className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4"
       >
-        <div className="space-y-2">
+        <div className="space-y-1">
           {menus.map((menu, i) => (
             <MenuItem key={i} item={menu} />
           ))}
