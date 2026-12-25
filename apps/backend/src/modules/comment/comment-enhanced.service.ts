@@ -77,10 +77,15 @@ export const getThreadedComments = async (
     }
   }
 
-  return {
-    data: topLevel.map((doc) => nodes.get(String(doc._id))!),
-    total,
-  };
+  const data = topLevel.map((doc) => nodes.get(String(doc._id))!);
+  // Replies under a deleted or hidden comment are not shown, so they are not counted.
+  const shown = (list: TThreadNode[]): number =>
+    list.reduce((sum, node) => sum + 1 + shown(node.replies), 0);
+  const complete =
+    topLevel.length < THREAD_TOP_LEVEL_LIMIT &&
+    replies.length < THREAD_REPLY_LIMIT;
+
+  return { data, total: complete ? shown(data) : total };
 };
 
 // Get replies for a specific comment

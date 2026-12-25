@@ -75,7 +75,11 @@ export const findOneLean = async (
 export const count = async (
   filter: Record<string, unknown>,
 ): Promise<number> => {
-  return await Comment.countDocuments(filter);
+  // The soft-delete hook covers find queries only, not counts.
+  return await Comment.countDocuments({
+    is_deleted: { $ne: true },
+    ...filter,
+  });
 };
 
 export const findManyLean = async (

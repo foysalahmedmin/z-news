@@ -121,6 +121,22 @@ describe('EnhancedCommentService.getThreadedComments', () => {
     });
     expect(asUser.data[0].is_owner).toBe(true);
   });
+
+  it('should not count replies whose parent comment is gone', async () => {
+    (CommentRepository.getThreadedComments as jest.Mock).mockResolvedValue([
+      doc({ _id: 'c1', parent_comment: null }),
+    ]);
+    (CommentRepository.getThreadReplies as jest.Mock).mockResolvedValue([
+      doc({ _id: 'c2', parent_comment: 'deleted' }),
+      doc({ _id: 'c3', parent_comment: 'c2' }),
+    ]);
+    (CommentRepository.count as jest.Mock).mockResolvedValue(3);
+
+    const result = await EnhancedCommentService.getThreadedComments('news-id');
+
+    expect(result.data).toHaveLength(1);
+    expect(result.total).toBe(1);
+  });
 });
 
 describe('EnhancedCommentService.createReply', () => {
