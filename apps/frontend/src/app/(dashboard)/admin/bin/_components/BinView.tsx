@@ -1,21 +1,10 @@
 "use client";
 
-// Ported from apps/adminpanel's src/pages/(common)/BinPage/index.tsx.
-//
-// Route roles: ["super-admin", "admin"] — enforced by middleware.ts, which
-// derives per-route role requirements from admin-menu-items.ts's tree (see
-// getRequiredRoles there), so no page-level guard is needed here.
-//
-// Each tab intentionally uses its own admin-<domain>.service.ts (not the
-// public read-only services) since it operates on soft-deleted rows via
-// `is_deleted: true` plus restore/permanent-delete endpoints that only
-// exist on the admin surface.
-import Loader from "@/components/partials/admin/Loader";
+import FilterTabs from "@/components/partials/admin/FilterTabs";
+import ListCard, { ListRow } from "@/components/partials/admin/ListCard";
 import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Pagination } from "@/components/ui/Pagination";
 import useAlert from "@/hooks/ui/useAlert";
-import { cn } from "@/lib/utils";
 import {
   deleteCategoryPermanent,
   fetchCategories,
@@ -52,1000 +41,208 @@ import type { TEvent } from "@/types/admin-event.type";
 import type { TNews } from "@/types/admin-news.type";
 import type { TUser } from "@/types/admin-user.type";
 import type { TFile } from "@/types/file.type";
-import { useQuery } from "@tanstack/react-query";
-import {
-  Calendar,
-  File as FileIcon,
-  FileText,
-  FolderOpen,
-  MessageSquare,
-  RefreshCw,
-  Trash2,
-  User,
-} from "lucide-react";
+import type { ErrorResponse } from "@/types/response.type";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 
-const BinView = () => {
+type TDeletedItem = { _id: string; title: string; detail?: string };
+
+type TBinTab = {
+  fetch: (query: { page: number; limit: number; is_deleted: true }) => Promise<{
+    data?: unknown;
+    meta?: { total?: number };
+  }>;
+  restore: (id: string) => Promise<unknown>;
+  remove: (id: string) => Promise<unknown>;
+  toItem: (record: never) => TDeletedItem;
+};
+
+const TABS = [
+  ["news", "News"],
+  ["categories", "Categories"],
+  ["events", "Events"],
+  ["comments", "Comments"],
+  ["files", "Files"],
+  ["users", "Users"],
+] as const;
+
+type TTab = (typeof TABS)[number][0];
+
+const BINS: Record<TTab, TBinTab> = {
+  news: {
+    fetch: fetchBulkNews,
+    restore: restoreNews,
+    remove: deleteNewsPermanent,
+    toItem: (news: TNews) => ({
+      _id: news._id,
+      title: news.title,
+      detail: news.description,
+    }),
+  },
+  categories: {
+    fetch: fetchCategories,
+    restore: restoreCategory,
+    remove: deleteCategoryPermanent,
+    toItem: (category: TCategory) => ({
+      _id: category._id,
+      title: category.name,
+      detail: category.description || category.slug,
+    }),
+  },
+  events: {
+    fetch: fetchEvents,
+    restore: restoreEvent,
+    remove: deleteEventPermanent,
+    toItem: (event: TEvent) => ({
+      _id: event._id,
+      title: event.name,
+      detail: event.description || event.slug,
+    }),
+  },
+  comments: {
+    fetch: fetchComments,
+    restore: restoreComment,
+    remove: deleteCommentPermanent,
+    toItem: (comment: TComment) => ({
+      _id: comment._id,
+      title: comment.content,
+      detail: [comment.name, comment.news?.title].filter(Boolean).join(", "),
+    }),
+  },
+  files: {
+    fetch: fetchFiles,
+    restore: restoreFile,
+    remove: deleteFilePermanent,
+    toItem: (file: TFile) => ({
+      _id: file._id,
+      title: file.name || file.originalname,
+      detail: file.mimetype,
+    }),
+  },
+  users: {
+    fetch: fetchUsers,
+    restore: restoreUser,
+    remove: deleteUserPermanent,
+    toItem: (user: TUser) => ({
+      _id: user._id,
+      title: user.name,
+      detail: `${user.email}, ${user.role}`,
+    }),
+  },
+};
+
+const BinView: React.FC = () => {
+  const queryClient = useQueryClient();
   const confirm = useAlert();
-  const [activeTab, setActiveTab] = useState<string>("users");
-  const [page, setPage] = useState<number>(1);
-  const [limit, setLimit] = useState<number>(10);
 
-  // Fetch deleted users
-  const {
-    data: usersData,
-    isLoading: isLoadingUsers,
-    refetch: refetchUsers,
-  } = useQuery({
-    queryKey: ["deleted-users", page, limit],
-    queryFn: () => fetchUsers({ page, limit, is_deleted: true }),
-    enabled: activeTab === "users",
+  const [tab, setTab] = useState<TTab>("news");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const bin = BINS[tab];
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["bin", tab, { page, limit }],
+    queryFn: () => bin.fetch({ page, limit, is_deleted: true }),
   });
 
-  // Fetch deleted categories
-  const {
-    data: categoriesData,
-    isLoading: isLoadingCategories,
-    refetch: refetchCategories,
-  } = useQuery({
-    queryKey: ["deleted-categories", page, limit],
-    queryFn: () => fetchCategories({ page, limit, is_deleted: true }),
-    enabled: activeTab === "categories",
+  const { mutate: run } = useMutation({
+    mutationFn: ({
+      action,
+    }: {
+      action: () => Promise<unknown>;
+      done: string;
+    }) => action(),
+    onSuccess: (_, { done }) => {
+      toast.success(done);
+      // A restored record is back in its own list too.
+      return queryClient.invalidateQueries();
+    },
+    onError: (error: AxiosError<ErrorResponse>) =>
+      toast.error(
+        error.response?.data?.message || "That did not work. Try again.",
+      ),
   });
 
-  // Fetch deleted news
-  const {
-    data: newsData,
-    isLoading: isLoadingNews,
-    refetch: refetchNews,
-  } = useQuery({
-    queryKey: ["deleted-news", page, limit],
-    queryFn: () => fetchBulkNews({ page, limit, is_deleted: true }),
-    enabled: activeTab === "news",
-  });
-
-  // Fetch deleted comments
-  const {
-    data: commentsData,
-    isLoading: isLoadingComments,
-    refetch: refetchComments,
-  } = useQuery({
-    queryKey: ["deleted-comments", page, limit],
-    queryFn: () => fetchComments({ page, limit, is_deleted: true }),
-    enabled: activeTab === "comments",
-  });
-
-  // Fetch deleted events
-  const {
-    data: eventsData,
-    isLoading: isLoadingEvents,
-    refetch: refetchEvents,
-  } = useQuery({
-    queryKey: ["deleted-events", page, limit],
-    queryFn: () => fetchEvents({ page, limit, is_deleted: true }),
-    enabled: activeTab === "events",
-  });
-
-  // Fetch deleted files
-  const {
-    data: filesData,
-    isLoading: isLoadingFiles,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: ["deleted-files", page, limit],
-    queryFn: () => fetchFiles({ page, limit, is_deleted: true }),
-    enabled: activeTab === "files",
-  });
-
-  // Handle restore user
-  const handleRestoreUser = async (user: TUser) => {
-    try {
-      const ok = await confirm({
-        title: "Restore User",
-        message: `Are you sure you want to restore ${user.name}?`,
-        confirmText: "Restore",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await restoreUser(user._id);
-        toast.success("User restored successfully");
-        refetchUsers();
-      }
-    } catch (error) {
-      toast.error("Failed to restore user");
-      console.error(error);
-    }
-  };
-
-  // Handle permanent delete user
-  const handleDeleteUserPermanent = async (user: TUser) => {
-    try {
-      const ok = await confirm({
-        title: "Delete User Permanently",
-        message: `Are you sure you want to permanently delete ${user.name}? This action cannot be undone.`,
-        confirmText: "Delete Permanently",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await deleteUserPermanent(user._id);
-        toast.success("User deleted permanently");
-        refetchUsers();
-      }
-    } catch (error) {
-      toast.error("Failed to delete user");
-      console.error(error);
-    }
-  };
-
-  // Handle restore category
-  const handleRestoreCategory = async (category: TCategory) => {
-    try {
-      const ok = await confirm({
-        title: "Restore Category",
-        message: `Are you sure you want to restore ${category.name}?`,
-        confirmText: "Restore",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await restoreCategory(category._id);
-        toast.success("Category restored successfully");
-        refetchCategories();
-      }
-    } catch (error) {
-      toast.error("Failed to restore category");
-      console.error(error);
-    }
-  };
-
-  // Handle permanent delete category
-  const handleDeleteCategoryPermanent = async (category: TCategory) => {
-    try {
-      const ok = await confirm({
-        title: "Delete Category Permanently",
-        message: `Are you sure you want to permanently delete ${category.name}? This action cannot be undone.`,
-        confirmText: "Delete Permanently",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await deleteCategoryPermanent(category._id);
-        toast.success("Category deleted permanently");
-        refetchCategories();
-      }
-    } catch (error) {
-      toast.error("Failed to delete category");
-      console.error(error);
-    }
-  };
-
-  // Handle restore news
-  const handleRestoreNews = async (news: TNews) => {
-    try {
-      const ok = await confirm({
-        title: "Restore News",
-        message: `Are you sure you want to restore ${news.title}?`,
-        confirmText: "Restore",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await restoreNews(news._id);
-        toast.success("News restored successfully");
-        refetchNews();
-      }
-    } catch (error) {
-      toast.error("Failed to restore news");
-      console.error(error);
-    }
-  };
-
-  // Handle permanent delete news
-  const handleDeleteNewsPermanent = async (news: TNews) => {
-    try {
-      const ok = await confirm({
-        title: "Delete News Permanently",
-        message: `Are you sure you want to permanently delete ${news.title}? This action cannot be undone.`,
-        confirmText: "Delete Permanently",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await deleteNewsPermanent(news._id);
-        toast.success("News deleted permanently");
-        refetchNews();
-      }
-    } catch (error) {
-      toast.error("Failed to delete news");
-      console.error(error);
-    }
-  };
-
-  // Handle restore comment
-  const handleRestoreComment = async (comment: TComment) => {
-    try {
-      const ok = await confirm({
-        title: "Restore Comment",
-        message: `Are you sure you want to restore this comment?`,
-        confirmText: "Restore",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await restoreComment(comment._id);
-        toast.success("Comment restored successfully");
-        refetchComments();
-      }
-    } catch (error) {
-      toast.error("Failed to restore comment");
-      console.error(error);
-    }
-  };
-
-  // Handle permanent delete comment
-  const handleDeleteCommentPermanent = async (comment: TComment) => {
-    try {
-      const ok = await confirm({
-        title: "Delete Comment Permanently",
-        message: `Are you sure you want to permanently delete this comment? This action cannot be undone.`,
-        confirmText: "Delete Permanently",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await deleteCommentPermanent(comment._id);
-        toast.success("Comment deleted permanently");
-        refetchComments();
-      }
-    } catch (error) {
-      toast.error("Failed to delete comment");
-      console.error(error);
-    }
-  };
-
-  // Handle restore event
-  const handleRestoreEvent = async (event: TEvent) => {
-    try {
-      const ok = await confirm({
-        title: "Restore Event",
-        message: `Are you sure you want to restore ${event.name}?`,
-        confirmText: "Restore",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await restoreEvent(event._id);
-        toast.success("Event restored successfully");
-        refetchEvents();
-      }
-    } catch (error) {
-      toast.error("Failed to restore event");
-      console.error(error);
-    }
-  };
-
-  // Handle permanent delete event
-  const handleDeleteEventPermanent = async (event: TEvent) => {
-    try {
-      const ok = await confirm({
-        title: "Delete Event Permanently",
-        message: `Are you sure you want to permanently delete ${event.name}? This action cannot be undone.`,
-        confirmText: "Delete Permanently",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await deleteEventPermanent(event._id);
-        toast.success("Event deleted permanently");
-        refetchEvents();
-      }
-    } catch (error) {
-      toast.error("Failed to delete event");
-      console.error(error);
-    }
-  };
-
-  // Handle restore file
-  const handleRestoreFile = async (file: TFile) => {
-    try {
-      const ok = await confirm({
-        title: "Restore File",
-        message: `Are you sure you want to restore ${file.name || file.originalname}?`,
-        confirmText: "Restore",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await restoreFile(file._id);
-        toast.success("File restored successfully");
-        refetchFiles();
-      }
-    } catch (error) {
-      toast.error("Failed to restore file");
-      console.error(error);
-    }
-  };
-
-  // Handle permanent delete file
-  const handleDeleteFilePermanent = async (file: TFile) => {
-    try {
-      const ok = await confirm({
-        title: "Delete File Permanently",
-        message: `Are you sure you want to permanently delete ${file.name || file.originalname}? This action cannot be undone.`,
-        confirmText: "Delete Permanently",
-        cancelText: "Cancel",
-      });
-
-      if (ok) {
-        await deleteFilePermanent(file._id);
-        toast.success("File deleted permanently");
-        refetchFiles();
-      }
-    } catch (error) {
-      toast.error("Failed to delete file");
-      console.error(error);
-    }
-  };
-
-  // Get icon for each tab
-  const getTabIcon = (tab: string) => {
-    switch (tab) {
-      case "users":
-        return <User className="size-4" />;
-      case "categories":
-        return <FolderOpen className="size-4" />;
-      case "news":
-        return <FileText className="size-4" />;
-      case "comments":
-        return <MessageSquare className="size-4" />;
-      case "events":
-        return <Calendar className="size-4" />;
-      case "files":
-        return <FileIcon className="size-4" />;
-      default:
-        return null;
-    }
-  };
-
-  // Render users tab content
-  const renderUsersTab = () => {
-    if (isLoadingUsers) {
-      return (
-        <div className="flex flex-1 items-center justify-center p-6 text-center">
-          <Loader className="min-h-auto lg:min-h-auto" />
-        </div>
-      );
-    }
-
-    const users = usersData?.data || [];
-    const metaTotal = Number(usersData?.meta?.total || 0);
-    const metaPage = Number(usersData?.meta?.page || page);
-    const metaLimit = Number(usersData?.meta?.limit || limit);
-
-    return (
-      <>
-        <div className="text-muted-foreground text-sm">
-          <span className="font-medium">Total:</span> {metaTotal}
-        </div>
-
-        <div className="flex flex-1 flex-col space-y-4">
-          {users.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              No deleted users found.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {users.map((user) => (
-                <div
-                  key={user._id}
-                  className="bg-card rounded border p-4 transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <div className="flex items-center gap-2">
-                        <User className="text-muted-foreground size-4" />
-                        <p className="text-foreground truncate font-semibold">
-                          {user.name}
-                        </p>
-                        <span className="bg-muted text-muted-foreground rounded-full border px-2 py-1 text-xs font-medium capitalize">
-                          {user.role}
-                        </span>
-                      </div>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-medium">Email:</span>{" "}
-                          {user.email}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Button
-                        onClick={() => handleRestoreUser(user)}
-                        size={"sm"}
-                        variant="outline"
-                        className="success"
-                        shape={"default"}
-                      >
-                        <RefreshCw className="size-4" />
-                        Restore
-                      </Button>
-                      <Button
-                        onClick={() => handleDeleteUserPermanent(user)}
-                        size={"sm"}
-                        variant="outline"
-                        className="danger"
-                        shape={"default"}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Permanently
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <Pagination
-          total={metaTotal}
-          limit={metaLimit}
-          page={metaPage}
-          setLimit={setLimit}
-          setPage={setPage}
-        />
-      </>
-    );
-  };
-
-  // Render categories tab content
-  const renderCategoriesTab = () => {
-    if (isLoadingCategories) {
-      return (
-        <div className="flex flex-1 items-center justify-center p-6 text-center">
-          <Loader className="min-h-auto lg:min-h-auto" />
-        </div>
-      );
-    }
-
-    const categories = categoriesData?.data || [];
-    const metaTotal = Number(categoriesData?.meta?.total || 0);
-    const metaPage = Number(categoriesData?.meta?.page || page);
-    const metaLimit = Number(categoriesData?.meta?.limit || limit);
-
-    return (
-      <>
-        <div className="text-muted-foreground text-sm">
-          <span className="font-medium">Total:</span> {metaTotal}
-        </div>
-
-        <div className="flex flex-1 flex-col space-y-4">
-          {categories.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              No deleted categories found.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {categories.map((category) => (
-                <div
-                  key={category._id}
-                  className="bg-card rounded border p-4 transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <div className="flex items-center gap-2">
-                        <FolderOpen className="text-muted-foreground size-4" />
-                        <p className="text-foreground truncate font-semibold">
-                          {category.name}
-                        </p>
-                      </div>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-medium">Slug:</span>{" "}
-                          {category.slug}
-                        </p>
-                        {category.description && (
-                          <p className="text-foreground leading-relaxed">
-                            {category.description}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Button
-                        onClick={() => handleRestoreCategory(category)}
-                        size={"sm"}
-                        variant="outline"
-                        className="success"
-                        shape={"default"}
-                      >
-                        <RefreshCw className="size-4" />
-                        Restore
-                      </Button>
-                      <Button
-                        onClick={() => handleDeleteCategoryPermanent(category)}
-                        size={"sm"}
-                        variant="outline"
-                        className="danger"
-                        shape={"default"}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Permanently
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <Pagination
-          total={metaTotal}
-          limit={metaLimit}
-          page={metaPage}
-          setLimit={setLimit}
-          setPage={setPage}
-        />
-      </>
-    );
-  };
-
-  // Render news tab content
-  const renderNewsTab = () => {
-    if (isLoadingNews) {
-      return (
-        <div className="flex flex-1 items-center justify-center p-6 text-center">
-          <Loader className="min-h-auto lg:min-h-auto" />
-        </div>
-      );
-    }
-
-    const news = newsData?.data || [];
-    const metaTotal = Number(newsData?.meta?.total || 0);
-    const metaPage = Number(newsData?.meta?.page || page);
-    const metaLimit = Number(newsData?.meta?.limit || limit);
-
-    return (
-      <>
-        <div className="text-muted-foreground text-sm">
-          <span className="font-medium">Total:</span> {metaTotal}
-        </div>
-
-        <div className="flex flex-1 flex-col space-y-4">
-          {news.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              No deleted news found.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {news.map((item) => (
-                <div
-                  key={item._id}
-                  className="bg-card rounded border p-4 transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <div className="flex items-center gap-2">
-                        <FileText className="text-muted-foreground size-4" />
-                        <p className="text-foreground truncate font-semibold">
-                          {item.title}
-                        </p>
-                      </div>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-medium">Slug:</span> {item.slug}
-                        </p>
-                        {item.description && (
-                          <p className="text-foreground leading-relaxed">
-                            {item.description}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Button
-                        onClick={() => handleRestoreNews(item)}
-                        size={"sm"}
-                        variant="outline"
-                        className="success"
-                        shape={"default"}
-                      >
-                        <RefreshCw className="size-4" />
-                        Restore
-                      </Button>
-                      <Button
-                        onClick={() => handleDeleteNewsPermanent(item)}
-                        size={"sm"}
-                        variant="outline"
-                        className="danger"
-                        shape={"default"}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Permanently
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <Pagination
-          total={metaTotal}
-          limit={metaLimit}
-          page={metaPage}
-          setLimit={setLimit}
-          setPage={setPage}
-        />
-      </>
-    );
-  };
-
-  // Render comments tab content
-  const renderCommentsTab = () => {
-    if (isLoadingComments) {
-      return (
-        <div className="flex flex-1 items-center justify-center p-6 text-center">
-          <Loader className="min-h-auto lg:min-h-auto" />
-        </div>
-      );
-    }
-
-    const comments = commentsData?.data || [];
-    const metaTotal = Number(commentsData?.meta?.total || 0);
-    const metaPage = Number(commentsData?.meta?.page || page);
-    const metaLimit = Number(commentsData?.meta?.limit || limit);
-
-    return (
-      <>
-        <div className="text-muted-foreground text-sm">
-          <span className="font-medium">Total:</span> {metaTotal}
-        </div>
-
-        <div className="flex flex-1 flex-col space-y-4">
-          {comments.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              No deleted comments found.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {comments.map((comment) => (
-                <div
-                  key={comment._id}
-                  className="bg-card rounded border p-4 transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <div className="flex items-center gap-2">
-                        <MessageSquare className="text-muted-foreground size-4" />
-                        <p className="text-foreground truncate font-semibold">
-                          {comment.news?.title || "Unknown News"}
-                        </p>
-                      </div>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-medium">By:</span>{" "}
-                          {comment.name} ({comment.email})
-                        </p>
-                        <p className="text-foreground leading-relaxed">
-                          {comment.content}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Button
-                        onClick={() => handleRestoreComment(comment)}
-                        size={"sm"}
-                        variant="outline"
-                        className="success"
-                        shape={"default"}
-                      >
-                        <RefreshCw className="size-4" />
-                        Restore
-                      </Button>
-                      <Button
-                        onClick={() => handleDeleteCommentPermanent(comment)}
-                        size={"sm"}
-                        variant="outline"
-                        className="danger"
-                        shape={"default"}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Permanently
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <Pagination
-          total={metaTotal}
-          limit={metaLimit}
-          page={metaPage}
-          setLimit={setLimit}
-          setPage={setPage}
-        />
-      </>
-    );
-  };
-
-  // Render events tab content
-  const renderEventsTab = () => {
-    if (isLoadingEvents) {
-      return (
-        <div className="flex flex-1 items-center justify-center p-6 text-center">
-          <Loader className="min-h-auto lg:min-h-auto" />
-        </div>
-      );
-    }
-
-    const events = eventsData?.data || [];
-    const metaTotal = Number(eventsData?.meta?.total || 0);
-    const metaPage = Number(eventsData?.meta?.page || page);
-    const metaLimit = Number(eventsData?.meta?.limit || limit);
-
-    return (
-      <>
-        <div className="text-muted-foreground text-sm">
-          <span className="font-medium">Total:</span> {metaTotal}
-        </div>
-
-        <div className="flex flex-1 flex-col space-y-4">
-          {events.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              No deleted events found.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {events.map((event) => (
-                <div
-                  key={event._id}
-                  className="bg-card rounded border p-4 transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="text-muted-foreground size-4" />
-                        <p className="text-foreground truncate font-semibold">
-                          {event.name}
-                        </p>
-                        <span className="bg-muted text-muted-foreground rounded-full border px-2 py-1 text-xs font-medium capitalize">
-                          {event.status}
-                        </span>
-                      </div>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-medium">Slug:</span>{" "}
-                          {event.slug}
-                        </p>
-                        {event.category?.name && (
-                          <p className="text-muted-foreground text-sm">
-                            <span className="font-medium">Category:</span>{" "}
-                            {event.category.name}
-                          </p>
-                        )}
-                        {event.description && (
-                          <p className="text-foreground leading-relaxed">
-                            {event.description}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Button
-                        onClick={() => handleRestoreEvent(event)}
-                        size={"sm"}
-                        variant="outline"
-                        className="success"
-                        shape={"default"}
-                      >
-                        <RefreshCw className="size-4" />
-                        Restore
-                      </Button>
-                      <Button
-                        onClick={() => handleDeleteEventPermanent(event)}
-                        size={"sm"}
-                        variant="outline"
-                        className="danger"
-                        shape={"default"}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Permanently
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <Pagination
-          total={metaTotal}
-          limit={metaLimit}
-          page={metaPage}
-          setLimit={setLimit}
-          setPage={setPage}
-        />
-      </>
-    );
-  };
-
-  // Render files tab content
-  const renderFilesTab = () => {
-    if (isLoadingFiles) {
-      return (
-        <div className="flex flex-1 items-center justify-center p-6 text-center">
-          <Loader className="min-h-auto lg:min-h-auto" />
-        </div>
-      );
-    }
-
-    const files = filesData?.data || [];
-    const metaTotal = Number(filesData?.meta?.total || 0);
-    const metaPage = Number(filesData?.meta?.page || page);
-    const metaLimit = Number(filesData?.meta?.limit || limit);
-
-    return (
-      <>
-        <div className="text-muted-foreground text-sm">
-          <span className="font-medium">Total:</span> {metaTotal}
-        </div>
-
-        <div className="flex flex-1 flex-col space-y-4">
-          {files.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              No deleted files found.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {files.map((file) => (
-                <div
-                  key={file._id}
-                  className="bg-card rounded border p-4 transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <div className="flex items-center gap-2">
-                        <FileIcon className="text-muted-foreground size-4" />
-                        <p className="text-foreground truncate font-semibold">
-                          {file.name || file.originalname}
-                        </p>
-                        <span className="bg-muted text-muted-foreground rounded-full border px-2 py-1 text-xs font-medium capitalize">
-                          {file.status}
-                        </span>
-                      </div>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-medium">Filename:</span>{" "}
-                          {file.filename}
-                        </p>
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-medium">Type:</span>{" "}
-                          {file.mimetype}
-                        </p>
-                        {file.author?.name && (
-                          <p className="text-muted-foreground text-sm">
-                            <span className="font-medium">By:</span>{" "}
-                            {file.author.name} ({file.author.email})
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Button
-                        onClick={() => handleRestoreFile(file)}
-                        size={"sm"}
-                        variant="outline"
-                        className="success"
-                        shape={"default"}
-                      >
-                        <RefreshCw className="size-4" />
-                        Restore
-                      </Button>
-                      <Button
-                        onClick={() => handleDeleteFilePermanent(file)}
-                        size={"sm"}
-                        variant="outline"
-                        className="danger"
-                        shape={"default"}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Permanently
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <Pagination
-          total={metaTotal}
-          limit={metaLimit}
-          page={metaPage}
-          setLimit={setLimit}
-          setPage={setPage}
-        />
-      </>
-    );
-  };
-
-  // Render active tab content
-  const renderActiveTabContent = () => {
-    switch (activeTab) {
-      case "users":
-        return renderUsersTab();
-      case "categories":
-        return renderCategoriesTab();
-      case "news":
-        return renderNewsTab();
-      case "comments":
-        return renderCommentsTab();
-      case "events":
-        return renderEventsTab();
-      case "files":
-        return renderFilesTab();
-      default:
-        return null;
-    }
+  const handleRemove = async (item: TDeletedItem) => {
+    const ok = await confirm({
+      title: "Delete for good",
+      message: `"${item.title}" will be gone for good. This cannot be undone.`,
+      confirmText: "Delete for good",
+      cancelText: "Cancel",
+    });
+    if (ok) run({ action: () => bin.remove(item._id), done: "Deleted" });
   };
 
   return (
-    <div className="flex size-full flex-col space-y-6">
-      <PageHeader name="Recycle Bin" />
+    <div className="space-y-6">
+      <PageHeader />
 
-      <section className="flex flex-1 flex-col space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-muted-foreground text-sm">
-            Select a category to view deleted items
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="inline-flex overflow-hidden rounded border">
-              {[
-                "users",
-                "categories",
-                "news",
-                "comments",
-                "events",
-                "files",
-              ].map((tab) => (
-                <button
-                  key={tab}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm",
-                    activeTab === tab
-                      ? "bg-accent text-accent-foreground"
-                      : "bg-card",
-                  )}
-                  onClick={() => setActiveTab(tab)}
+      <ListCard
+        header={
+          <FilterTabs
+            label="Deleted records to show"
+            options={TABS}
+            value={tab}
+            onChange={(value) => {
+              setTab(value);
+              setPage(1);
+            }}
+          />
+        }
+        items={(data?.data as never[] | undefined)?.map(bin.toItem)}
+        isLoading={isLoading}
+        isError={isError}
+        empty={`No deleted ${tab}.`}
+        paging={{
+          total: Number(data?.meta?.total || 0),
+          page,
+          limit,
+          setPage,
+          setLimit,
+        }}
+        renderItem={(item) => (
+          <ListRow
+            key={item._id}
+            actions={
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-border"
+                  onClick={() =>
+                    run({
+                      action: () => bin.restore(item._id),
+                      done: "Restored",
+                    })
+                  }
                 >
-                  {getTabIcon(tab)}
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {renderActiveTabContent()}
-      </section>
+                  <RotateCcw className="size-4" />
+                  Restore
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="danger border-border"
+                  onClick={() => handleRemove(item)}
+                >
+                  <Trash2 className="size-4" />
+                  Delete for good
+                </Button>
+              </>
+            }
+          >
+            <p className="line-clamp-2 font-medium break-words">{item.title}</p>
+            {item.detail && (
+              <p className="text-muted-foreground line-clamp-2 break-words">
+                {item.detail}
+              </p>
+            )}
+          </ListRow>
+        )}
+      />
     </div>
   );
 };
