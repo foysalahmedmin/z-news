@@ -149,3 +149,43 @@ describe('FileService.deleteFilePermanent', () => {
     expect(FileRepository.hardDeleteById).toHaveBeenCalledWith('id');
   });
 });
+
+describe('changing a file as an author', () => {
+  const author = { _id: '507f1f77bcf86cd799439022', role: 'author' } as any;
+  const other = { _id: '507f1f77bcf86cd799439099', role: 'author' } as any;
+  const softDelete = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (FileRepository.findById as jest.Mock).mockResolvedValue({
+      author: { _id: author._id },
+      softDelete,
+    });
+  });
+
+  it('works for a file they uploaded', async () => {
+    await FileService.updateFile(author, 'id', { name: 'New' });
+    await FileService.deleteFile(author, 'id');
+
+    expect(FileRepository.updateById).toHaveBeenCalledWith('id', {
+      name: 'New',
+    });
+    expect(softDelete).toHaveBeenCalled();
+  });
+
+  it('is refused for the file of someone else', async () => {
+    await expect(
+      FileService.updateFile(other, 'id', { name: 'New' }),
+    ).rejects.toThrow('File not found');
+    await expect(FileService.deleteFile(other, 'id')).rejects.toThrow(
+      'File not found',
+    );
+    expect(FileRepository.updateById).not.toHaveBeenCalled();
+    expect(softDelete).not.toHaveBeenCalled();
+  });
+
+  it('is open to an editor', async () => {
+    await FileService.deleteFile({ ...other, role: 'editor' }, 'id');
+    expect(softDelete).toHaveBeenCalled();
+  });
+});

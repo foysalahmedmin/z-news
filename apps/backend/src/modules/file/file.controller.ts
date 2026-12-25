@@ -86,7 +86,7 @@ export const getSelfFiles = catchAsync(async (req, res) => {
 
 export const updateFile = catchAsync(async (req, res) => {
   const { id } = req.params;
-  const result = await FileServices.updateFile(id, req.body);
+  const result = await FileServices.updateFile(req.user, id, req.body);
 
   sendResponse(res, {
     status: httpStatus.OK,
@@ -112,7 +112,7 @@ export const updateFiles = catchAsync(async (req, res) => {
 
 export const deleteFile = catchAsync(async (req, res) => {
   const { id } = req.params;
-  await FileServices.deleteFile(id);
+  await FileServices.deleteFile(req.user, id);
 
   sendResponse(res, {
     status: httpStatus.OK,

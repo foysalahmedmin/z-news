@@ -183,17 +183,27 @@ export const getSelfFiles = async (
 
 // ─── Update ───────────────────────────────────────────────────────────────────
 
+// The newsroom manages every file; anyone else only what they uploaded.
+const findOwn = async (user: TJwtPayload, id: string) => {
+  const file = await FileRepository.findById(id);
+  const uploader = file?.author as { _id?: unknown } | undefined;
+  const mayChange =
+    ['super-admin', 'admin', 'editor'].includes(user.role!) ||
+    String(uploader?._id ?? uploader) === String(user._id);
+  if (!file || !mayChange) {
+    throw new AppError(httpStatus.NOT_FOUND, 'File not found');
+  }
+  return file;
+};
+
 export const updateFile = async (
+  user: TJwtPayload,
   id: string,
   payload: Partial<
     Pick<TFile, 'name' | 'description' | 'category' | 'caption' | 'status'>
   >,
 ): Promise<TFile> => {
-  const exists = await FileRepository.findByIdLean(id);
-  if (!exists) {
-    throw new AppError(httpStatus.NOT_FOUND, 'File not found');
-  }
-
+  await findOwn(user, id);
   const result = await FileRepository.updateById(id, payload);
   return result!;
 };
@@ -219,12 +229,11 @@ export const updateFiles = async (
 
 // ─── Soft Delete ──────────────────────────────────────────────────────────────
 
-export const deleteFile = async (id: string): Promise<void> => {
-  const file = await FileRepository.findById(id);
-  if (!file) {
-    throw new AppError(httpStatus.NOT_FOUND, 'File not found');
-  }
-
+export const deleteFile = async (
+  user: TJwtPayload,
+  id: string,
+): Promise<void> => {
+  const file = await findOwn(user, id);
   await file.softDelete();
 };
 
