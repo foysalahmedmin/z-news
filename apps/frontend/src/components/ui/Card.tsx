@@ -16,7 +16,11 @@ const CardHeader: React.FC<ComponentProps<"div">> = ({
   className,
   ...props
 }) => (
-  <div className={cn("flex flex-col space-y-1.5 p-6", className)} {...props} />
+  <div
+    data-slot="card-header"
+    className={cn("flex flex-col space-y-1.5 p-(--card-pad)", className)}
+    {...props}
+  />
 );
 
 const CardTitle: React.FC<ComponentProps<"h3">> = ({ className, ...props }) => (
@@ -29,14 +33,28 @@ const CardTitle: React.FC<ComponentProps<"h3">> = ({ className, ...props }) => (
   />
 );
 
+// Right below a header without a line, the header's own padding is the gap.
 const CardContent: React.FC<ComponentProps<"div">> = ({
   className,
   ...props
-}) => <div className={cn("p-6", className)} {...props} />;
+}) => (
+  <div
+    className={cn(
+      "p-(--card-pad) [[data-slot=card-header]:not(.border-b)+&]:pt-0",
+      className,
+    )}
+    {...props}
+  />
+);
 
 const CardFooter: React.FC<ComponentProps<"div">> = ({
   className,
   ...props
-}) => <div className={cn("flex items-center p-6", className)} {...props} />;
+}) => (
+  <div
+    className={cn("flex items-center p-(--card-pad)", className)}
+    {...props}
+  />
+);
 
 export { CardRoot as Card, CardHeader, CardTitle, CardContent, CardFooter };

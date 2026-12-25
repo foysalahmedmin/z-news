@@ -119,7 +119,7 @@ const TabsList = ({ className, children, ...props }: TabsListProps) => {
     <ul
       role="tablist"
       className={cn(
-        "scroll-x flex items-center gap-1 border-b md:justify-center",
+        "scroll-x flex items-center gap-1 border-b",
         className,
       )}
       {...props}

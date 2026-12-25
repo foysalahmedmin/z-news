@@ -41,22 +41,22 @@ const PageHeader = ({
 
   return (
     <header className={cn("flex flex-col gap-2", className)}>
-      {/* Breadcrumbs */}
-      {items?.length > 0 && <Breadcrumb items={items} />}
+      {/* A single crumb would only repeat the title. */}
+      {items.length > 1 && <Breadcrumb items={items} />}
 
       {/* Name Description & Slot */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-foreground text-2xl font-semibold capitalize">
-            {name}
-          </h1>
+        <div className="min-w-0">
+          <h1 className="text-foreground text-2xl font-semibold">{name}</h1>
           {description && (
             <p className="text-muted-foreground mt-1 text-sm">{description}</p>
           )}
         </div>
 
         {/* Right Slot */}
-        {slot && <div className="flex items-center space-x-2">{slot}</div>}
+        {slot && (
+          <div className="flex flex-wrap items-center gap-2">{slot}</div>
+        )}
       </div>
     </header>
   );

@@ -18,7 +18,7 @@ type BaseProps<T extends ElementType = SupportedElements> = {
 } & ComponentProps<T>;
 
 const buttonVariants = cva(
-  "button relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-none border border-transparent text-base leading-tight whitespace-nowrap transition duration-200 ease-out active:scale-98 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+  "button relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden border border-transparent text-base leading-tight whitespace-nowrap transition duration-200 ease-out active:scale-98 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       variant: {

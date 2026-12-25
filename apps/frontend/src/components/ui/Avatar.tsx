@@ -1,6 +1,9 @@
+"use client";
+
 import { cn } from "@/lib/utils";
 import { userImageUrl } from "@/utils/userImageUrl";
 import Image from "next/image";
+import { useState } from "react";
 
 type AvatarProps = {
   name?: string;
@@ -18,11 +21,13 @@ const Avatar: React.FC<AvatarProps> = ({
   className,
 }) => {
   const src = userImageUrl(image);
+  const [brokenSrc, setBrokenSrc] = useState("");
   const style = { width: size, height: size };
 
-  return src ? (
+  return src && src !== brokenSrc ? (
     <Image
       src={src}
+      onError={() => setBrokenSrc(src)}
       alt=""
       width={size}
       height={size}
