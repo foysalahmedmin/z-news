@@ -1,422 +1,258 @@
 "use client";
 
+import FormField from "@/components/partials/admin/FormField";
+import type { TSearchItem } from "@/components/partials/admin/SearchList";
+import SearchList from "@/components/partials/admin/SearchList";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Checkbox } from "@/components/ui/Checkbox";
-import {
-  FormControl,
-  FormControlError,
-  FormControlHelper,
-  FormControlLabel,
-} from "@/components/ui/FormControl";
+import { FormControl, FormControlError } from "@/components/ui/FormControl";
 import useUser from "@/hooks/states/useUser";
+import useDebounce from "@/hooks/utils/useDebounce";
 import { createNotification } from "@/services/admin-notification.service";
 import { fetchUsers } from "@/services/admin-user.service";
-import type { TRole, TUser } from "@/types/admin-user.type";
-import type {
-  TCreateNotificationPayload,
-  TNotificationAudience,
-  TNotificationChannel,
-  TNotificationPriority,
-  TNotificationType,
-} from "@/types/admin-notification.type";
+import type { TRole } from "@/types/admin-user.type";
 import type { ErrorResponse } from "@/types/response.type";
-import debounce from "@/utils/debounce";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { AxiosError } from "axios";
-import { Loader2, Send, X } from "lucide-react";
-import React from "react";
+import { Send, X } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 
-// Composer for the admin-authored `Notification` module (/api/notification)
-// — a broadcast an admin sends out, not the per-user inbox feed
-// (notification-recipient, already covered by /admin/notifications). Built
-// as a dedicated page section (not a Modal) since composing + sending is the
-// primary action of this page rather than an aside on a list.
-
-const TYPE_OPTIONS: { value: TNotificationType; label: string }[] = [
-  { value: "news-request", label: "News Request" },
-  { value: "news-request-approval", label: "News Request Approval" },
-  { value: "news-headline-request", label: "News Headline Request" },
-  {
-    value: "news-headline-request-approval",
-    label: "News Headline Request Approval",
-  },
-  { value: "news-break-request", label: "News Break Request" },
-  {
-    value: "news-break-request-approval",
-    label: "News Break Request Approval",
-  },
-  { value: "reaction", label: "Reaction" },
-  { value: "comment", label: "Comment" },
-  { value: "reply", label: "Reply" },
-];
-
-const PRIORITY_OPTIONS: TNotificationPriority[] = [
-  "low",
-  "medium",
-  "high",
-  "urgent",
-];
-
-const CHANNEL_OPTIONS: TNotificationChannel[] = ["web", "push", "email"];
-
-const ROLE_OPTIONS: TRole[] = [
-  "super-admin",
-  "admin",
-  "editor",
-  "author",
-  "contributor",
-  "subscriber",
-  "user",
+const ROLES: [TRole, string][] = [
+  ["user", "Users"],
+  ["subscriber", "Subscribers"],
+  ["contributor", "Contributors"],
+  ["author", "Authors"],
+  ["editor", "Editors"],
+  ["admin", "Admins"],
+  ["super-admin", "Super admins"],
 ];
 
 type ComposerFormValues = {
   title: string;
   message: string;
-  type: TNotificationType;
-  priority: TNotificationPriority;
-  channels: TNotificationChannel[];
-  expires_at?: string;
-  audienceType: "roles" | "users";
-  audience: {
-    roles?: TRole[];
-  };
+  to: "roles" | "users";
+  roles: TRole[];
 };
 
-const defaultValues: ComposerFormValues = {
+const EMPTY: ComposerFormValues = {
   title: "",
   message: "",
-  type: "reaction",
-  priority: "medium",
-  channels: [],
-  expires_at: "",
-  audienceType: "roles",
-  audience: { roles: [] },
+  to: "roles",
+  roles: [],
 };
 
+/** Sends a message to the notifications page of the people chosen here. */
 const NotificationComposerSection: React.FC = () => {
   const queryClient = useQueryClient();
   const { user } = useUser();
-  const senderId = user?.info?._id;
+  const [people, setPeople] = useState<TSearchItem[]>([]);
+  const [search, setSearch] = useState("");
+  const query = useDebounce(search.trim(), 300);
 
   const {
     register,
     handleSubmit,
     reset,
     watch,
-    formState: { errors },
-  } = useForm<ComposerFormValues>({ defaultValues });
+    formState: { errors, isSubmitted },
+  } = useForm<ComposerFormValues>({ defaultValues: EMPTY });
+  const [to, roles] = watch(["to", "roles"]);
 
-  const audienceType = watch("audienceType");
-
-  // Specific-users audience picker: searchable multi-select backed by
-  // admin-user.service's fetchUsers, kept outside react-hook-form since it
-  // needs to display selected users (name/email), not just ids.
-  const [userSearchInput, setUserSearchInput] = React.useState("");
-  const [userSearchQuery, setUserSearchQuery] = React.useState("");
-  const [selectedUsers, setSelectedUsers] = React.useState<TUser[]>([]);
-
-  const debouncedSetUserSearchQuery = React.useMemo(
-    () => debounce((value: string) => setUserSearchQuery(value), 300),
-    [],
-  );
-
-  const onUserSearchChange = (value: string) => {
-    setUserSearchInput(value);
-    debouncedSetUserSearchQuery(value);
-  };
-
-  const { data: usersData, isFetching: isUsersFetching } = useQuery({
-    queryKey: ["users-picker", userSearchQuery],
-    queryFn: () => fetchUsers({ search: userSearchQuery, limit: 8 }),
-    enabled: audienceType === "users",
+  const { data: found, isFetching } = useQuery({
+    queryKey: ["users", "options", query],
+    queryFn: () =>
+      fetchUsers({ page: 1, limit: 20, ...(query && { search: query }) }),
+    enabled: to === "users",
+    placeholderData: keepPreviousData,
   });
 
-  const toggleSelectedUser = (candidate: TUser) => {
-    setSelectedUsers((prev) =>
-      prev.some((u) => u._id === candidate._id)
-        ? prev.filter((u) => u._id !== candidate._id)
-        : [...prev, candidate],
-    );
-  };
-
-  const removeSelectedUser = (id: string) => {
-    setSelectedUsers((prev) => prev.filter((u) => u._id !== id));
-  };
-
-  const mutation = useMutation({
-    mutationFn: createNotification,
-    onSuccess: (data) => {
-      toast.success(data?.message || "Broadcast sent successfully!");
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      reset(defaultValues);
-      setSelectedUsers([]);
-      setUserSearchInput("");
-      setUserSearchQuery("");
+  const { mutate, isPending } = useMutation({
+    mutationFn: ({ title, message }: ComposerFormValues) =>
+      createNotification({
+        title,
+        message,
+        type: "announcement",
+        channels: ["web"],
+        sender: user!.info!._id!,
+        audience:
+          to === "roles" ? { roles } : { user_ids: people.map((p) => p._id) },
+      }),
+    onSuccess: () => {
+      toast.success("Message sent");
+      queryClient.invalidateQueries({ queryKey: ["broadcasts"] });
+      reset(EMPTY);
+      setPeople([]);
+      setSearch("");
     },
     onError: (error: AxiosError<ErrorResponse>) => {
-      toast.error(error.response?.data?.message || "Failed to send broadcast");
-      console.error("Create Notification Error:", error);
+      toast.error(
+        error.response?.data?.message || "The message could not be sent",
+      );
     },
   });
 
-  const onSubmit = (formData: ComposerFormValues) => {
-    if (!senderId) {
-      toast.error("Unable to determine the signed-in admin. Please sign in again.");
-      return;
-    }
+  const hasReader = to === "roles" ? roles.length > 0 : people.length > 0;
 
-    let audience: TNotificationAudience | undefined;
-    if (formData.audienceType === "roles") {
-      if (formData.audience?.roles?.length) {
-        audience = { roles: formData.audience.roles };
-      }
-    } else if (selectedUsers.length) {
-      audience = { user_ids: selectedUsers.map((u) => u._id) };
-    }
-
-    const payload: TCreateNotificationPayload = {
-      title: formData.title,
-      message: formData.message,
-      type: formData.type,
-      priority: formData.priority,
-      channels: formData.channels,
-      sender: senderId,
-      ...(formData.expires_at && {
-        expires_at: new Date(formData.expires_at).toISOString(),
-      }),
-      ...(audience && { audience }),
-    };
-
-    mutation.mutate(payload);
-  };
+  const togglePerson = (person: TSearchItem) =>
+    setPeople((chosen) =>
+      chosen.some(({ _id }) => _id === person._id)
+        ? chosen.filter(({ _id }) => _id !== person._id)
+        : [...chosen, person],
+    );
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Compose Broadcast</CardTitle>
+      <CardHeader className="border-b">
+        <CardTitle>New message</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-          {/* Title */}
-          <div>
-            <FormControlLabel>Title</FormControlLabel>
+        <form
+          onSubmit={handleSubmit((values) => hasReader && mutate(values))}
+          className="grid gap-4"
+        >
+          <FormField id="title" label="Title *" error={errors.title?.message}>
             <FormControl
-              type="text"
-              placeholder="Notification title"
-              {...register("title", { required: "Title is required" })}
+              id="title"
+              aria-invalid={!!errors.title}
+              {...register("title", {
+                required: "Give the message a title",
+                minLength: { value: 2, message: "Use at least 2 characters" },
+                maxLength: {
+                  value: 100,
+                  message: "Use at most 100 characters",
+                },
+              })}
             />
-            {errors.title && (
-              <FormControlError>{errors.title.message}</FormControlError>
-            )}
-          </div>
+          </FormField>
 
-          {/* Message */}
-          <div>
-            <FormControlLabel>Message</FormControlLabel>
+          <FormField
+            id="message"
+            label="Message *"
+            error={errors.message?.message}
+          >
             <FormControl
               as="textarea"
-              className="h-auto min-h-24 py-2"
-              placeholder="Notification message"
-              {...register("message", { required: "Message is required" })}
+              id="message"
+              className="min-h-28"
+              aria-invalid={!!errors.message}
+              {...register("message", {
+                required: "Write the message",
+                maxLength: {
+                  value: 500,
+                  message: "Use at most 500 characters",
+                },
+              })}
             />
-            {errors.message && (
-              <FormControlError>{errors.message.message}</FormControlError>
-            )}
-          </div>
+          </FormField>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {/* Type */}
-            <div>
-              <FormControlLabel>Type</FormControlLabel>
-              <FormControl
-                as="select"
-                className="border-input bg-card w-full rounded-md border px-3 py-2 text-sm"
-                {...register("type", { required: "Type is required" })}
-              >
-                {TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </FormControl>
-              {errors.type && (
-                <FormControlError>{errors.type.message}</FormControlError>
-              )}
-            </div>
-
-            {/* Priority */}
-            <div>
-              <FormControlLabel>Priority</FormControlLabel>
-              <FormControl
-                as="select"
-                className="border-input bg-card w-full rounded-md border px-3 py-2 text-sm capitalize"
-                {...register("priority")}
-              >
-                {PRIORITY_OPTIONS.map((priority) => (
-                  <option className="capitalize" key={priority} value={priority}>
-                    {priority}
-                  </option>
-                ))}
-              </FormControl>
-            </div>
-          </div>
-
-          {/* Channels */}
-          <div>
-            <FormControlLabel>Channels</FormControlLabel>
-            <div className="flex flex-wrap gap-4 pt-1">
-              {CHANNEL_OPTIONS.map((channel) => (
+          <fieldset className="min-w-0">
+            <legend className="mb-1 text-sm font-medium">Send to *</legend>
+            <div className="mb-2 flex flex-wrap gap-x-6">
+              {(
+                [
+                  ["roles", "Everyone with a role"],
+                  ["users", "Chosen people"],
+                ] as const
+              ).map(([value, label]) => (
                 <label
-                  key={channel}
-                  className="inline-flex items-center gap-2 capitalize"
+                  key={value}
+                  className="flex min-h-11 cursor-pointer items-center gap-2 text-sm md:min-h-9"
                 >
                   <input
+                    type="radio"
+                    value={value}
                     className="accent-accent size-5"
-                    type="checkbox"
-                    value={channel}
-                    {...register("channels", {
-                      validate: (value) =>
-                        (value && value.length > 0) ||
-                        "Select at least one channel",
-                    })}
+                    {...register("to")}
                   />
-                  <span className="text-sm font-medium">{channel}</span>
+                  {label}
                 </label>
               ))}
             </div>
-            <FormControlHelper>Select 1 to 3 delivery channels.</FormControlHelper>
-            {errors.channels && (
-              <FormControlError>{errors.channels.message}</FormControlError>
-            )}
-          </div>
 
-          {/* Expires At */}
-          <div>
-            <FormControlLabel>Expires At (Optional)</FormControlLabel>
-            <FormControl type="datetime-local" {...register("expires_at")} />
-          </div>
-
-          {/* Audience */}
-          <div className="border-border rounded-md border p-4">
-            <FormControlLabel>Audience</FormControlLabel>
-            <div className="flex flex-wrap gap-4 pt-1 pb-3">
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="radio"
-                  value="roles"
-                  className="accent-accent size-4"
-                  {...register("audienceType")}
-                />
-                <span className="text-sm font-medium">By role</span>
-              </label>
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="radio"
-                  value="users"
-                  className="accent-accent size-4"
-                  {...register("audienceType")}
-                />
-                <span className="text-sm font-medium">Specific users</span>
-              </label>
-            </div>
-
-            {audienceType === "roles" ? (
-              <div className="flex flex-wrap gap-4">
-                {ROLE_OPTIONS.map((role) => (
+            {to === "roles" ? (
+              <div className="flex flex-wrap gap-2">
+                {ROLES.map(([role, label]) => (
                   <label
                     key={role}
-                    className="inline-flex items-center gap-2 capitalize"
+                    className="has-checked:border-accent has-focus-visible:ring-accent flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-focus-visible:ring-2 md:min-h-10"
                   >
                     <input
-                      className="accent-accent size-5"
                       type="checkbox"
                       value={role}
-                      {...register("audience.roles")}
+                      className="accent-accent size-5 outline-none"
+                      {...register("roles")}
                     />
-                    <span className="text-sm font-medium">{role}</span>
+                    {label}
                   </label>
                 ))}
               </div>
             ) : (
-              <div className="grid gap-2">
-                {selectedUsers.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pb-1">
-                    {selectedUsers.map((selected) => (
-                      <span
-                        key={selected._id}
-                        className="bg-muted inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs"
+              <div className="space-y-2">
+                {people.length > 0 && (
+                  <ul className="flex flex-wrap gap-2" aria-label="Chosen">
+                    {people.map((person) => (
+                      <li
+                        key={person._id}
+                        className="bg-muted flex items-center rounded-md ps-3 text-sm"
                       >
-                        {selected.name}
+                        {person.title}
                         <button
                           type="button"
-                          onClick={() => removeSelectedUser(selected._id)}
-                          aria-label={`Remove ${selected.name}`}
+                          className="flex size-11 items-center justify-center md:size-9"
+                          onClick={() => togglePerson(person)}
+                          aria-label={`Remove ${person.title}`}
                         >
-                          <X className="size-3" />
+                          <X className="size-4" />
                         </button>
-                      </span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
-
-                <FormControl
-                  type="text"
-                  placeholder="Search users by name or email"
-                  value={userSearchInput}
-                  onChange={(e) => onUserSearchChange(e.target.value)}
+                <label htmlFor="people" className="sr-only">
+                  Search people
+                </label>
+                <SearchList
+                  id="people"
+                  placeholder="Search by name or email"
+                  search={search}
+                  onSearch={setSearch}
+                  items={(found?.data || []).map(({ _id, name, email }) => ({
+                    _id,
+                    title: name,
+                    note: email,
+                  }))}
+                  isLoading={isFetching}
+                  selected={people.map(({ _id }) => _id)}
+                  onToggle={togglePerson}
+                  isMultiple
                 />
-
-                <div className="max-h-48 overflow-y-auto rounded-md border">
-                  {isUsersFetching && (
-                    <div className="text-muted-foreground p-3 text-sm">
-                      Searching...
-                    </div>
-                  )}
-                  {!isUsersFetching &&
-                    (usersData?.data?.length ?? 0) === 0 && (
-                      <div className="text-muted-foreground p-3 text-sm">
-                        No users found.
-                      </div>
-                    )}
-                  {!isUsersFetching &&
-                    usersData?.data?.map((candidate) => {
-                      const checked = selectedUsers.some(
-                        (u) => u._id === candidate._id,
-                      );
-                      return (
-                        <label
-                          key={candidate._id}
-                          className="hover:bg-muted flex items-center gap-3 border-b px-3 py-2 last:border-b-0"
-                        >
-                          <Checkbox
-                            checked={checked}
-                            onChange={() => toggleSelectedUser(candidate)}
-                          />
-                          <span className="text-sm">
-                            {candidate.name}{" "}
-                            <span className="text-muted-foreground">
-                              ({candidate.email})
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                </div>
               </div>
             )}
-          </div>
+            {isSubmitted && !hasReader && (
+              <FormControlError>
+                {to === "roles"
+                  ? "Choose at least one role"
+                  : "Choose at least one person"}
+              </FormControlError>
+            )}
+          </fieldset>
 
-          <div className="flex justify-end">
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="mr-2 h-4 w-4" />
-              )}
-              Send Broadcast
+          <div className="flex justify-end border-t pt-4">
+            <Button
+              type="submit"
+              className="h-11 max-md:w-full md:h-10"
+              isLoading={isPending}
+              disabled={!user?.info?._id}
+            >
+              <Send className="size-4" />
+              {isPending ? "Sending…" : "Send message"}
             </Button>
           </div>
         </form>

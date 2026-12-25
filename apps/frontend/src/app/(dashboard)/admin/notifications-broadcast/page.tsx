@@ -16,11 +16,6 @@ import { toast } from "react-toastify";
 import NotificationComposerSection from "./_components/NotificationComposerSection";
 import NotificationsDataTableSection from "./_components/NotificationsDataTableSection";
 
-// Admin-authored broadcast composer for the `Notification` module
-// (/api/notification) — distinct from /admin/notifications (the
-// notification-recipient inbox view). A dedicated page rather than a modal
-// flow: composing + sending a broadcast is this page's primary action, with
-// the list of past broadcasts underneath for reference/cleanup.
 const NotificationsBroadcastPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
@@ -31,9 +26,11 @@ const NotificationsBroadcastPage = () => {
   const [sort, setSort] = useState("-created_at");
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["notifications", { sort, search, page, limit }],
+    queryKey: ["broadcasts", { sort, search, page, limit }],
     queryFn: () =>
       fetchNotifications({
+        // Notices the site sends by itself are kept in the same place.
+        type: "announcement",
         page,
         limit,
         sort: sort || "-created_at",
@@ -43,20 +40,21 @@ const NotificationsBroadcastPage = () => {
 
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteNotification(_id),
-    onSuccess: (data) => {
-      toast.success(data?.message || "Broadcast deleted successfully!");
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    onSuccess: () => {
+      toast.success("Message deleted");
+      queryClient.invalidateQueries({ queryKey: ["broadcasts"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
-      toast.error(error.response?.data?.message || "Failed to delete broadcast");
-      console.error("Delete Notification Error:", error);
+      toast.error(
+        error.response?.data?.message || "The message could not be deleted",
+      );
     },
   });
 
   const onDelete = async (notification: TNotification) => {
     const ok = await confirm({
-      title: "Delete Broadcast",
-      message: "Are you sure you want to delete this broadcast notification?",
+      title: "Delete message",
+      message: `“${notification.title}” will be removed from this list.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });
@@ -73,7 +71,7 @@ const NotificationsBroadcastPage = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Past Broadcasts</CardTitle>
+          <CardTitle>Sent messages</CardTitle>
         </CardHeader>
         <CardContent>
           <NotificationsDataTableSection

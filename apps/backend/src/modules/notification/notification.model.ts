@@ -31,6 +31,7 @@ const notificationSchema = new Schema<TNotificationDocument>(
         'reaction',
         'comment',
         'reply',
+        'announcement',
       ],
     },
 

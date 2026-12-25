@@ -13,7 +13,8 @@ export type TType =
   | 'news-break-request-approval'
   | 'reaction'
   | 'comment'
-  | 'reply';
+  | 'reply'
+  | 'announcement';
 
 export type TNotification = {
   _id?: Types.ObjectId;

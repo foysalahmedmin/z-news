@@ -1,7 +1,6 @@
 "use client";
 
 import RowActions from "@/components/partials/admin/RowActions";
-import StatusBadge from "@/components/partials/admin/StatusBadge";
 import type { TColumn, TState } from "@/components/ui/DataTable";
 import DataTable from "@/components/ui/DataTable";
 import type { TNotification } from "@/types/admin-notification.type";
@@ -20,40 +19,18 @@ const NotificationsDataTableSection: React.FC<
 > = ({ data = [], isLoading, isError, onDelete, state }) => {
   const columns: TColumn<TNotification>[] = [
     {
-      name: "Title",
+      name: "Message",
       field: "title",
       isSortable: true,
       isSearchable: true,
       cell: ({ row }) => (
-        <p className="font-medium whitespace-normal md:max-w-sm">{row.title}</p>
+        <div className="whitespace-normal md:max-w-xl">
+          <p className="font-medium">{row.title}</p>
+          <p className="text-muted-foreground line-clamp-2 text-sm">
+            {row.message}
+          </p>
+        </div>
       ),
-    },
-    {
-      name: "Type",
-      field: "type",
-      isSortable: true,
-      cell: ({ row }) => (
-        <span className="inline-block first-letter:uppercase">
-          {row.type?.replace(/-/g, " ") || "–"}
-        </span>
-      ),
-    },
-    {
-      name: "Priority",
-      field: "priority",
-      isSortable: true,
-      cell: ({ row }) => <StatusBadge status={row.priority || "medium"} />,
-    },
-    {
-      name: "Channels",
-      field: "channels",
-      cell: ({ row }) => row.channels?.join(", ") || "–",
-    },
-    {
-      name: "Status",
-      field: "status",
-      isSortable: true,
-      cell: ({ row }) => <StatusBadge status={row.status || "active"} />,
     },
     {
       name: "Sent",

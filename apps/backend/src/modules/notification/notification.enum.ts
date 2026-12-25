@@ -27,4 +27,5 @@ export enum NotificationType {
   REACTION = 'reaction',
   COMMENT = 'comment',
   REPLY = 'reply',
+  ANNOUNCEMENT = 'announcement',
 }

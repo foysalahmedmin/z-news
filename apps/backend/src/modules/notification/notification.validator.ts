@@ -13,6 +13,7 @@ export const typeEnum = z.enum([
   'reaction',
   'comment',
   'reply',
+  'announcement',
 ]);
 export const roleEnum = z.enum([
   'super-admin',

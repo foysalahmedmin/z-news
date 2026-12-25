@@ -6,13 +6,6 @@ import type { Response } from "./response.type";
 // covered by the existing /admin/notifications page + admin-notification
 // -recipient types/services elsewhere) — this is the source record an admin
 // composes and broadcasts, not a per-user delivery record.
-//
-// `type` enum values mirror apps/backend/src/modules/notification's
-// notification.model.ts / notification.validator.ts exactly (note: those two
-// files use the "-approval" suffix, while notification.enum.ts /
-// notification.type.ts elsewhere in the backend use "-response" instead —
-// the model/validator pair is what's actually enforced at the DB + request
-// layer, so that's what's mirrored here).
 export type TNotificationType =
   | "news-request"
   | "news-request-approval"
@@ -22,7 +15,8 @@ export type TNotificationType =
   | "news-break-request-approval"
   | "reaction"
   | "comment"
-  | "reply";
+  | "reply"
+  | "announcement";
 
 export type TNotificationPriority = "low" | "medium" | "high" | "urgent";
 export type TNotificationChannel = "web" | "push" | "email";
@@ -65,7 +59,13 @@ export type TCreateNotificationPayload = {
 export type TUpdateNotificationPayload = Partial<
   Pick<
     TCreateNotificationPayload,
-    "title" | "message" | "type" | "priority" | "channels" | "expires_at" | "status"
+    | "title"
+    | "message"
+    | "type"
+    | "priority"
+    | "channels"
+    | "expires_at"
+    | "status"
   >
 >;
 
