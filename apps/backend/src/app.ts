@@ -53,7 +53,7 @@ app.use(log);
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // API routes
-app.use('/api', router);
+app.use('/api', router, notfound);
 
 // Health check endpoint for Vercel
 app.get('/health', (_req, res) => {

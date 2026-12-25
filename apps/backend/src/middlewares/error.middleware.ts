@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import config from '../config/env';
@@ -9,6 +10,7 @@ import handleZodError from '../errors/handle-zod-error';
 import { TErrorSources } from '../types/error-response.type';
 
 const error: ErrorRequestHandler = (error, _req, res, _next) => {
+  const isDevelopment = config.node_env === 'development';
   let status = 500;
   let message = 'Something went wrong!';
   let sources: TErrorSources = [
@@ -47,7 +49,10 @@ const error: ErrorRequestHandler = (error, _req, res, _next) => {
         message: error?.message,
       },
     ];
-  } else if (error instanceof Error) {
+  } else if (error?.expose || (error instanceof Error && isDevelopment)) {
+    // `expose` marks what Express' own parts allow the client to read, such as a
+    // body that is not JSON (400) or too large (413).
+    status = error.expose ? error.status : status;
     message = error.message;
     sources = [
       {
@@ -57,13 +62,15 @@ const error: ErrorRequestHandler = (error, _req, res, _next) => {
     ];
   }
 
+  if (status >= 500) console.error(error);
+
   res.status(status).json({
     success: false,
     status,
     message,
     sources,
-    error,
-    stack: config.node_env === 'development' ? error?.stack : null,
+    error: isDevelopment ? error : null,
+    stack: isDevelopment ? error?.stack : null,
   });
   return;
 };
