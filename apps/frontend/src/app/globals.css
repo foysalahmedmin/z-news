@@ -224,6 +224,11 @@
   ::-webkit-search-cancel-button {
     filter: grayscale(1);
   }
+
+  /* Browsers never make a fieldset narrower than its fields. */
+  fieldset {
+    min-width: 0;
+  }
 }
 
 /* Component Styles */
