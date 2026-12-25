@@ -39,9 +39,6 @@ jest.mock('../../article-version/article-version.service', () => ({
 jest.mock('../../notification/notification.service', () => ({
   sendNewsNotification: jest.fn(),
 }));
-jest.mock('../../file/file.service', () => ({
-  deleteFilePermanent: jest.fn().mockResolvedValue(undefined),
-}));
 jest.mock('../../category/category.model', () => ({
   Category: { aggregate: jest.fn().mockResolvedValue([]) },
 }));

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { invalidateNamespaces } from '../../../utils/cache.utils';
 import { News } from '../news.model';
+import * as NewsRepository from '../news.repository';
 
 jest.mock('../../../utils/cache.utils', () => ({
   invalidateNamespaces: jest.fn(),
@@ -28,5 +29,18 @@ describe('News updateOne hooks', () => {
 
     expect(updateOne.mock.calls[0][1]).toHaveProperty('$set.updated_at');
     expect(invalidateNamespaces).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('NewsRepository.deleteById', () => {
+  it('reaches an article that is already in the recycle bin', async () => {
+    const id = new mongoose.Types.ObjectId();
+    const findOneAndDelete = jest
+      .spyOn(News.collection, 'findOneAndDelete')
+      .mockResolvedValue(null as never);
+
+    await NewsRepository.deleteById(id.toString());
+
+    expect(findOneAndDelete.mock.calls[0][0]).toEqual({ _id: id });
   });
 });

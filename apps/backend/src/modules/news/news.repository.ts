@@ -278,7 +278,7 @@ export const restoreManyByIds = async (
 // ─── Delete ──────────────────────────────────────────────────────────────────
 
 export const deleteById = async (id: string): Promise<TNewsDocument | null> => {
-  return await News.findByIdAndDelete(id);
+  return await News.findByIdAndDelete(id).setOptions({ bypassDeleted: true });
 };
 
 export const deleteMany = async (

@@ -12,7 +12,6 @@ import { ArticleVersionService } from '../article-version/article-version.servic
 import { Bookmark as BookmarkModel } from '../bookmark/bookmark.model';
 import { Category } from '../category/category.model';
 import { Comment as CommentModel } from '../comment/comment.model';
-import { deleteFilePermanent } from '../file/file.service';
 import { sendNewsNotification } from '../notification/notification.service';
 import { Poll as PollModel } from '../poll/poll.model';
 import { Reaction as ReactionModel } from '../reaction/reaction.model';
@@ -771,6 +770,19 @@ export const deleteNews = async (id: string): Promise<void> => {
   await news.softDelete();
 };
 
+// Pictures and videos stay in the file library: other articles may use them too.
+const deleteNewsRelations = async (ids: string[]): Promise<void> => {
+  const filter = { news: { $in: ids } };
+
+  await Promise.all([
+    ArticleVersionModel.deleteMany(filter),
+    BookmarkModel.deleteMany(filter),
+    CommentModel.deleteMany(filter),
+    ReactionModel.deleteMany(filter),
+    PollModel.deleteMany(filter),
+  ]);
+};
+
 export const deleteNewsPermanent = async (id: string): Promise<void> => {
   const news = await NewsRepository.findOneLean({ _id: id }, [], {
     bypassDeleted: true,
@@ -779,21 +791,7 @@ export const deleteNewsPermanent = async (id: string): Promise<void> => {
     throw new AppError(httpStatus.NOT_FOUND, 'News not found');
   }
 
-  // === Relational data cleanup ===
-  await Promise.all([
-    ArticleVersionModel.deleteMany({ news: id }),
-    BookmarkModel.deleteMany({ news: id }),
-    CommentModel.deleteMany({ news: id }),
-    ReactionModel.deleteMany({ news: id }),
-    PollModel.deleteMany({ news: id }),
-  ]);
-
-  // === Associated file cleanup ===
-  const fileIds: string[] = [];
-  if (news.thumbnail) fileIds.push(news.thumbnail.toString());
-  if (news.video) fileIds.push(news.video.toString());
-  await Promise.allSettled(fileIds.map((fid) => deleteFilePermanent(fid)));
-
+  await deleteNewsRelations([id]);
   await NewsRepository.deleteById(id);
 };
 
@@ -862,6 +860,7 @@ export const deleteBulkNewsPermanent = async (
   );
   const notFoundIds = ids.filter((id) => !foundIds.includes(id));
 
+  await deleteNewsRelations(foundIds);
   await NewsRepository.deleteMany(
     {
       _id: { $in: foundIds },
