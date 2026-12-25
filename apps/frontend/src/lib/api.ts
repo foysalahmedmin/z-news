@@ -125,6 +125,14 @@ export type RequestInterceptor = (
   config: RequestConfig,
 ) => RequestConfig | Promise<RequestConfig>;
 
+// JSON.stringify(null) is "null", which the API refuses as a request body.
+const toBody = (data: unknown): BodyInit | undefined =>
+  data instanceof FormData
+    ? data
+    : data == null
+      ? undefined
+      : JSON.stringify(data);
+
 export type ResponseInterceptor = (
   response: Response,
 ) => Response | Promise<Response>;
@@ -323,7 +331,7 @@ export class Fetch {
     return this.request<T>(url, {
       ...options,
       method: "POST",
-      body: data instanceof FormData ? data : JSON.stringify(data),
+      body: toBody(data),
     });
   }
 
@@ -335,7 +343,7 @@ export class Fetch {
     return this.request<T>(url, {
       ...options,
       method: "PUT",
-      body: data instanceof FormData ? data : JSON.stringify(data),
+      body: toBody(data),
     });
   }
 
@@ -347,7 +355,7 @@ export class Fetch {
     return this.request<T>(url, {
       ...options,
       method: "PATCH",
-      body: data instanceof FormData ? data : JSON.stringify(data),
+      body: toBody(data),
     });
   }
 
