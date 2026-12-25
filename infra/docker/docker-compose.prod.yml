@@ -10,8 +10,8 @@ services:
 
   app:
     build:
-      context: ../../apps/backend
-      dockerfile: ../../infra/docker/Dockerfile
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
       target: production
     container_name: zaaz-server-prod
     restart: always

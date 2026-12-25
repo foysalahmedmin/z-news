@@ -4,8 +4,8 @@ services:
   # Main Application
   app:
     build:
-      context: ../../apps/backend
-      dockerfile: ../../infra/docker/Dockerfile
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
       target: ${TARGET:-development}
     container_name: z-news-backend-app
     restart: unless-stopped

@@ -1,0 +1,18 @@
+# The backend image is built from the repo root (infra/docker/Dockerfile).
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/uploads
+**/logs
+**/*.log
+**/.env
+**/.env.*
+!**/.env.example
+**/credentials
+**/.DS_Store
+.git
+.impeccable
+apps/frontend
+docs
+infra

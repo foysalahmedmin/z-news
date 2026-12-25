@@ -30,9 +30,24 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 RUN groupadd -r appuser && useradd -r -g appuser -s /bin/bash -d /app appuser
 
 # =========================
-# Stage 2: Development
+# Stage 2: Build (the build context is the repo root: the only lockfile is there)
 # =========================
-FROM base AS development
+FROM base AS build
+
+ENV HUSKY=0
+WORKDIR /repo
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/backend/package.json apps/backend/
+RUN pnpm install --frozen-lockfile --filter z-news-backend
+
+COPY apps/backend apps/backend
+RUN pnpm --filter z-news-backend build
+
+# =========================
+# Stage 3: Development
+# =========================
+FROM build AS development
 
 # Install dev tools
 RUN apt-get update && apt-get install -y \
@@ -43,16 +58,10 @@ RUN apt-get update && apt-get install -y \
     net-tools \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy package files
-COPY --chown=appuser:appuser package.json pnpm-lock.yaml* ./
-
-# Install all dependencies
-RUN pnpm install
-
-# Copy source code
-COPY --chown=appuser:appuser . .
-
-# Switch to app user
+# /app holds the backend alone, with all dependencies
+RUN pnpm --filter z-news-backend deploy --legacy --ignore-scripts /app \
+    && chown -R appuser:appuser /app
+WORKDIR /app
 USER appuser
 
 EXPOSE 5000 9229
@@ -61,29 +70,23 @@ EXPOSE 5000 9229
 CMD ["pnpm", "run", "start:dev"]
 
 # =========================
-# Stage 3: Production
+# Stage 4: Production dependencies
+# =========================
+FROM build AS production-files
+
+RUN pnpm --filter z-news-backend deploy --legacy --prod --ignore-scripts /out \
+    && rm -rf /out/src \
+    && cp -r apps/backend/dist /out/dist
+
+# =========================
+# Stage 5: Production (API: `node dist/index.js`, AI worker: `node dist/worker.js`)
 # =========================
 FROM base AS production
 
 ENV NODE_ENV=production
 ENV HUSKY=0
 
-# Copy package files and install all deps (needed for build)
-COPY package.json pnpm-lock.yaml* ./
-RUN pnpm install --frozen-lockfile
-
-# Copy app files and build
-COPY . .
-RUN pnpm run build
-
-# Remove dev dependencies, source, and cache
-# Use --ignore-scripts to skip prepare script (husky) during production install
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
-    rm -rf src node_modules/.cache .husky && \
-    pnpm store prune
-
-# Adjust permissions
-RUN chown -R appuser:appuser /app
+COPY --from=production-files --chown=appuser:appuser /out /app
 USER appuser
 
 EXPOSE 5000
@@ -93,4 +96,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:5000/health || exit 1
 
 # Start in production mode
-CMD ["pnpm", "start"]
+CMD ["node", "dist/index.js"]
