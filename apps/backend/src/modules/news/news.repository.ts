@@ -102,10 +102,11 @@ export const findPublicPaginated = async (
   filter: Record<string, unknown>,
   populateFields: TPopulate[] = [],
 ) => {
-  const newsQuery = new AppQueryFind(News, query, {
-    ...filter,
-    status: 'published',
-  })
+  const newsQuery = new AppQueryFind(
+    News,
+    { ...query, sort: query.sort || '-published_at' },
+    { ...filter, status: 'published' },
+  )
     .populate(populateFields as PopulateOptions[])
     .search(['title', 'description'])
     .filter(PUBLIC_FILTERS)

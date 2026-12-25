@@ -238,15 +238,19 @@ const newsSchema = new Schema<TNewsDocument>(
 );
 
 newsSchema.index({ title: 1 });
-newsSchema.index({ status: 1 });
 newsSchema.index({ author: 1 });
-newsSchema.index({ category: 1 });
 newsSchema.index({ categories: 1 });
-newsSchema.index({ event: 1 });
 newsSchema.index({ is_featured: 1 });
 
 newsSchema.index({ created_at: -1 });
 newsSchema.index({ published_at: -1 });
+
+// Public lists: published articles (of a category or event), newest or featured first.
+newsSchema.index({ status: 1, published_at: -1 });
+newsSchema.index({ status: 1, is_featured: -1, published_at: -1 });
+newsSchema.index({ category: 1, status: 1, published_at: -1 });
+newsSchema.index({ category: 1, status: 1, is_featured: -1, published_at: -1 });
+newsSchema.index({ event: 1, status: 1, published_at: -1 });
 
 newsSchema.index({ title: 1, description: 1 });
 newsSchema.index({ title: 'text', description: 'text', tags: 'text' });
