@@ -208,7 +208,7 @@ Checked by reading `main` on 2026-12-25.
 | F5 | `updateNews` / `updateSelfNews` save an `ArticleVersion` when title, slug or content change. | `news.service.ts` | Version 1 = the AI original; later versions are human edits. |
 | F6 | Default workflow stages are `drafting → editing → fact-checking → legal-review → publishing`. Approving the last stage publishes, whatever state the earlier stages are in. `startWorkflow` throws if the article already has a workflow and expects stages as `{stage_name, status}`. Workflow code uses MongoDB transactions. | `workflow.service.ts` | Start AI workflows at `editing`. The publish guard also covers this path (§9.9). MongoDB must be a replica set (F17). |
 | F7 | `createNotification` fans out to `audience.roles` / `user_ids`, and gives the recipient rows an optional `metadata` with a link. Fan-out errors are only logged. The notification types are repeated in four files. The frontend polls notifications every 30 s. | `notification.service.ts`, `notification.{model,enum,type,validator}.ts`, `useUnreadNotificationCount.tsx` | The worker's alerts use the type `ai-alert`; every further type goes into all four files. No sockets needed from the worker. |
-| F8 | The event bus is in-process (`publish/subscribe`) and `TAppEvent` is a closed union of `news.*`, `comment.*`, `user.*` and similar names. | `src/events/event-publisher.ts` | Add `ai.*` events. They are handled inside the worker; cross-process communication goes through MongoDB. |
+| F8 | The event bus is in-process (`publish/subscribe`) and `TAppEvent` is a closed union of `news.*`, `comment.*`, `user.*` and similar names. | `src/events/event-publisher.ts` | Not needed by the Collector, which calls its notifier directly. `ai.*` events come with the phases that have several subscribers (§14.2); cross-process communication goes through MongoDB. |
 | F9 | The news scheduler, which publishes `scheduled` articles, takes a 55 s Redis lock and runs without a lock when Redis is not available. | `modules/scheduler/scheduler.job.ts` | The AI scheduler relies neither on Redis nor on process guards; it locks in MongoDB. |
 | F10 | The Vercel build routes `/api/*` to `dist/serverless.js`, which starts no jobs. | `vercel.json`, `src/serverless.ts` | The worker needs a long-lived host. |
 | F11 | Redis is optional: the client keeps reconnecting and the cache helpers fall back to MongoDB. News lists are cached for 30 min under a versioned namespace that every News write moves forward. Production Redis is `maxmemory 1gb, allkeys-lru`. | `config/redis.ts`, `news.constant.ts`, `docker-compose.prod.yml` | Not a job queue. The worker gets the same Redis settings as the API, so a new draft appears in the cached admin list at once. |
@@ -220,7 +220,7 @@ Checked by reading `main` on 2026-12-25.
 | F17 | MongoDB is not in compose; `.env.example` points to a local standalone server. Transactions (F6) need a replica set. | `.env.example` | The owner names the production MongoDB (Q2); Phase 0 confirms it is a replica set. |
 | F18 | Prometheus scrapes `/metrics`, which the app does not expose. | `infra/monitoring/prometheus.yml` | Observability goes through run documents and the admin UI (§15). |
 | F19 | Conventions: kebab-case directories, `[module].[role].ts` files, snake_case fields and payloads and query params, `T`-prefixed types, `*ValidationSchema`, `catchAsync`, `sendResponse`, `AppError`, soft delete, per-module `*.policy.ts` role arrays and `*_CACHE_PREFIX` constants (snake_case values such as `'article_version'`), `.spec.ts` in `__tests__/`, API docs in `docs/apis/`. Mongoose models use default collection names (`News` → `news`, `ArticleVersion` → `articleversions`). | `apps/backend/docs/rules.md`, `docs/structure.md`, modules | Followed throughout. New AI models set explicit snake_case `collection` names (§1.2). |
-| F20 | The backend compiles to CommonJS (`package.json` has no `type` field). Jest transforms only an allow-list of ESM packages. | `tsconfig.json`, `package.json`, `jest.config.ts` | All chosen packages load with `require` on Node 22 and type-check under the current `tsconfig.json` (§0.2). Add `eventsource-parser`, a dependency of `@langchain/google`, to the `transformIgnorePatterns` allow-list. |
+| F20 | The backend compiles to CommonJS (`package.json` has no `type` field). Jest transforms only an allow-list of ESM packages. | `tsconfig.json`, `package.json`, `jest.config.ts` | All chosen packages load with `require` on Node 22 and type-check under the current `tsconfig.json` (§0.2). The `transformIgnorePatterns` allow-list covers what jsdom brings; `eventsource-parser` joins it with `@langchain/google`. |
 | F21 | Admin news lists pass any query field on to the database filter, so `?origin=ai` works as soon as the field exists, but they return a fixed list of fields. Public lists filter through `PUBLIC_FILTERS`. | `news.repository.ts` | Add `origin` to the admin field lists (§6.3). |
 | F22 | Mongoose 8.24.4 depends on `mongodb ~6.20`; the backend also depends directly on `mongodb ^6.21`. `@langchain/langgraph-checkpoint-mongodb` 1.5.2 needs `mongodb ^6.21`; its 2.0.0 needs `^7.8`. | `package.json` files | Pin the checkpointer to 1.5.2 and give it its own small `MongoClient` from the direct dependency (§4.6). |
 | F23 | The backend already uses Google Cloud: `config.gcp {project_id, bucket_name, credentials_path}` from `GOOGLE_CLOUD_PROJECT_ID`, `GOOGLE_CLOUD_STORAGE_BUCKET` and `GOOGLE_APPLICATION_CREDENTIALS` (a service-account key file). Uploads are served as public `https://storage.googleapis.com/<bucket>/<file>` URLs. | `config/env.ts`, `middlewares/storage.middleware.ts`, `modules/file/file.service.ts` | Matters only if Vertex AI is chosen (§10.1): same project, but a service account of its own for the worker (`roles/aiplatform.user` only), and never the public media bucket. |
@@ -283,15 +283,15 @@ Run-level pieces (`prepare`, `notify`, `finalize`, `ai_runs`, `ai_commands`, `ai
 | Policy arrays | `AI_<SCOPE>_ROLES` in `ai-<entity>.policy.ts` | `AI_ADMIN_ROLES`, `AI_REVIEW_ROLES` |
 | Cache prefixes | `AI_<ENTITY>_CACHE_PREFIX = 'ai_<entity>'` if ever cached. AI endpoints are not cached (admin-only, low traffic). | n/a |
 | Events (in-process bus) | `ai.<entity>.<past-tense-action>`, multiword actions kebab-case | `ai.run.completed`, `ai.queue.review-requested` |
-| Commands (API to worker) | `<entity>.<imperative-verb>` in `ai_commands.type` | `run.start`, `story.redraft` |
+| Commands (API to worker) | `<entity>.<imperative-verb>` in `ai_commands.type` | `source.test`, `story.redraft` |
 | Status values | kebab-case words | `awaiting-review`, `skipped-budget` |
 | Graph node ids | kebab-case, verb or noun phrase; stored in `ai_runs.stage` | `cover-check`, `plan-queue` |
 | Graph thread ids | `run:<slot_key>`, one per run. Single-story commands use no thread (§4.8). | `run:2026-11-16T12:00@Asia/Dhaka` |
-| Slot keys | `<local date>T<HH:mm>@<timezone>`; manual runs `manual:<command id>` | `2026-11-16T12:00@Asia/Dhaka` |
+| Slot keys | `<local date>T<HH:mm>@<timezone>`; manual runs `manual:<run id>` | `2026-11-16T12:00@Asia/Dhaka` |
 | Day keys | Local date of the slot's scheduled time; for manual runs and single-story commands, of the request | `2026-11-16` |
 | Notification types | `ai-<what>` | `ai-drafts-ready`, `ai-review-requested`, `ai-alert` |
 | Files under `src/ai/` | `[name].[role].ts`, roles `port`, `adapter`, `service`, `node`, `graph`, `util`, `constant`, `type` | `vector-index.port.ts`, `qdrant-vector-index.adapter.ts`, `cluster.node.ts` |
-| Frontend | `/admin/ai-automation/<page>`, services `admin-ai-<entity>.service.ts`, types `admin-ai-<entity>.type.ts` | `/admin/ai-automation/stories` |
+| Frontend | `/admin/ai-automation/<page>`; one service and one type file for the whole area, `admin-ai-automation.service.ts` and `admin-ai-automation.type.ts` | `/admin/ai-automation/stories` |
 
 ## 2. Architecture
 
@@ -336,7 +336,7 @@ flowchart TB
 - **`ollama`** (optional). Only if a self-hosted model profile is used (§10.8).
 - **Google Gemini** (external). Developer API with a paid key that only the worker has (§10.1).
 
-`package.json` has `dev:worker` and `start:worker` scripts. `docker-compose.prod.yml` has an `ai-worker` service, and gets a `qdrant` service in Phase 2. The worker uses the same image, `command: node dist/worker.js`, `CLUSTER_ENABLED=false`, the API's MongoDB and Redis settings, `REVALIDATE_SECRET` empty, no ports, `restart: always`, `stop_grace_period: 45s` so that a run can be handed over (Docker's default is 10 s), and a healthcheck on a heartbeat file that replaces the image's HTTP check. The existing `initializeJobs()` in the API stays as it is.
+`package.json` has `dev:worker` and `start:worker` scripts. `docker-compose.prod.yml` has an `ai-worker` service, and gets a `qdrant` service in Phase 2. The worker uses the same image, `command: node dist/worker.js`, the API's MongoDB and Redis settings, no ports, `restart: always`, `stop_grace_period: 45s` so that a run can be handed over (Docker's default is 10 s), and a healthcheck on a heartbeat file that replaces the image's HTTP check. From Phase 3 on `REVALIDATE_SECRET` is empty there (F4). The existing `initializeJobs()` in the API stays as it is.
 
 ### 2.2 Ports and adapters
 
@@ -1067,7 +1067,9 @@ erDiagram
 
 All fields snake_case; `timestamps: {createdAt: 'created_at', updatedAt: 'updated_at'}`; explicit `collection` names.
 
-**`ai_settings`** (two documents, unique `key`). `key: 'global'` holds the admin settings below; `version` goes up with every change, and each run keeps a copy. `key: 'worker'` holds the worker's own state (`instance`, `app_version`, `heartbeat_at`, `last_tick_at`, `news_status_cursor`, `news_index_cursor`), so a heartbeat never touches the settings or their version.
+**`ai_settings`** (two documents, unique `key`). `key: 'global'` holds the admin settings below; `version` goes up with every change, and each run keeps a copy. `key: 'worker'` holds the worker's own state (`instance`, `heartbeat_at`, `last_tick_at`; from Phase 2 `news_status_cursor`, `news_index_cursor`), so a heartbeat never touches the settings or their version.
+
+In the database today are `enabled`, `stop_requested_at`, `schedule`, `collector`, `limits.run_now_per_hour` and `updated_by`. Every other key comes with the phase that reads it.
 
 | Group | Key | Default | Notes |
 |---|---|---|---|
@@ -1079,7 +1081,6 @@ All fields snake_case; `timestamps: {createdAt: 'created_at', updatedAt: 'update
 | | `grace_minutes`, `min_gap_minutes` | 30, 60 | |
 | `collector` | `enabled` | `true` | Agent pause |
 | | `window_hours`, `max_parallel_hosts`, `min_request_gap_ms` | 24, 5, 2000 | |
-| | `auto_pause_failing` | `false` | Q15 |
 | `curator` | `enabled` | `true` | |
 | | `thresholds` | §8.2 | Super-admin only |
 | | `cluster_window_hours`, `freshness_hours`, `max_story_span_hours` | 48, 18, 72 | |
@@ -1105,12 +1106,12 @@ All fields snake_case; `timestamps: {createdAt: 'created_at', updatedAt: 'update
 | | `per_agent_monthly_usd` | `{curator: 20, drafter: 170, eval: 10}` | |
 | | `per_run_usd` | 15 | |
 | `limits` | `run_now_per_hour`, `previews_per_day`, `draft_now_per_day` | 4, 20, 30 | Enforced in the API services |
-| `retention` | `articles_days`, `published_sources_days`, `stories_days`, `runs_days`, `checkpoints_days`, `commands_days` | 30, 180, 90, 180, 30, 30 | §6.4 |
+| `retention` | `articles_days`, `published_sources_days`, `stories_days`, `runs_days`, `checkpoints_days`, `commands_days` | 30, 180, 90, 180, 30, 30 | Phase 4; until then constants in the code with these values (§6.4) |
 | root | `system_user`, `updated_by` | | |
 
-**`ai_runs`**: `slot_key` (unique), `day_key`, `thread_id`, `trigger` (`schedule`/`manual`), `triggered_by`, `mode`, `status`, `stage`, `settings` (copy with its `version`), `graph_version`, `lease {owner, until}`, `curation_lock`, `queue[] {story, kind, rank, score, persona, decision}` (the plan, also in `plan-only` mode), `review {deadline_at, decision, by, at}`, `notified_at`, `started_at`, `finished_at`, `stats {collect, curate, draft}`, `cost_usd`, `tokens`, `errors[]` (cap 100), `log[]` (cap 500, `{at, level, node, msg}`). Indexes: unique `slot_key`; `{status, created_at}`; `{'lease.until'}`; partial unique `{curation_lock}`; TTL on `created_at`.
+**`ai_runs`**: `slot_key` (unique), `day_key`, `slot_time`, `scheduled_at`, `trigger` (`schedule`/`manual`), `triggered_by`, `status`, `stage`, `settings` (copy with its `version`), `graph_version`, `lease {owner, until}`, `curation_lock`, `resumes`, `cancel_requested_at`, `cancelled_by`, `started_at`, `finished_at`, `sources[] {source, name, status, found, added, partial, duplicates, failed, error, duration_ms}`, `error`, `log[]` (the last 500 lines, `{at, level, message}`), `expire_at`. The thread id is derived from `slot_key`. Phases 2 and 3 add `mode`, `queue[] {story, kind, rank, score, persona, decision}` (the plan, also in `plan-only` mode), `review {deadline_at, decision, by, at}`, `notified_at`, `stats {curate, draft}`, `cost_usd` and `tokens`. Indexes: unique `slot_key`; `{status, scheduled_at}`; `created_at`; partial unique `{curation_lock}`; TTL on `expire_at`.
 
-**`ai_articles`**: `source`, `run`, `url`, `canonical_url`, `url_hash` (unique), `alias_hashes[]`, `content_hash`, `simhash`, `title`, `lede`, `body_text` (max 20k characters), `byline`, `image_url` (reference only), `language`, `category_hint`, `content_kind` (`article`/`live`), `published_at`, `fetched_at`, `day_key`, `content_status` (`full`/`partial`/`failed`), `extraction_method`, `word_count`, `embedding_status` (`pending`/`done`/`failed`), `story`, `assign_method` (`hash`/`auto`/`llm`/`admin`), `assign_similarity`, `expire_at`. Indexes: unique `url_hash`; `alias_hashes`; `content_hash`; `{source, published_at}`; `story`; `{embedding_status, fetched_at}`; TTL on `expire_at` (`expireAfterSeconds: 0`).
+**`ai_articles`**: `source`, `run`, `url`, `canonical_url`, `url_hash` (unique), `alias_hashes[]`, `title`, `lede`, `body_text` (max 20k characters), `word_count`, `language`, `byline`, `image_url` (reference only), `category_hint`, `content_kind` (`article`/`live`), `content_status` (`full`/`partial`), `extraction_method`, `published_at`, `is_published_at_guessed`, `fetched_at`, `day_key`, `expire_at`. Phase 2 adds `content_hash`, `simhash`, `embedding_status` (`pending`/`done`/`failed`), `story`, `assign_method` (`hash`/`auto`/`llm`/`admin`), `assign_similarity` and their indexes `content_hash`, `story`, `{embedding_status, fetched_at}`. Indexes: unique `url_hash`; `alias_hashes`; `{source, day_key}`; `run`; TTL on `expire_at` (`expireAfterSeconds: 0`).
 
 **`ai_stories`** (one per story; the queue lives here): `day_key`, `first_seen_at`, `last_article_at`, `status` (§8.7), `round` (default 1), `slot_attempts`, `article_count`, `outlets[]`, `outlet_count`, `independent_outlet_count`, `centroid` (1024 numbers, `select: false`), `centroid_dirty`, `working_title`, `summary`, `brief_article_count` (the brief is made again only when the story has grown), `cover_checks[] {news, same_story, at}`, `category`, `language`, `newsworthiness`, `sensitive`, `sensitive_reason`, `score`, `score_breakdown`, `rank`, `slot_key`, `priority_override`, `persona_override`, `persona_version`, `source_pack[]`, `generation`, `news` (the story's current article), `follow_up {due, what_changed[]}`, `follow_ups[] {generation, news, day_key}`, `covered_by_news`, `related_story`, `merged_into`, `drop_reason`, `dropped_by`, `reject_reason`, `update_notes[] {at, what_changed[], article_ids[], notified}`, `expire_at`. Indexes: `{status, last_article_at}`, `{slot_key, status, rank}`, sparse `news`, TTL on `expire_at`.
 
@@ -1128,7 +1129,7 @@ All fields snake_case; `timestamps: {createdAt: 'created_at', updatedAt: 'update
 
 **`ai_commands`**: §2.5.
 
-**`ai_audit_logs`** (append-only): `at`, `actor`, `actor_role`, `action` (`ai-setting.update`, `ai-persona.publish`, `ai-story.drop`, `ai-run.cancel`, ...), `entity_type`, `entity_id`, `changes` (`{field: [before, after]}`, secrets never logged), `reason`, `ip`. Indexes: `{entity_type, entity_id, at}`, `{actor, at}`.
+**`ai_audit_logs`** (append-only): `created_at`, `actor`, `actor_role`, `action` (`ai-setting.update`, `ai-persona.publish`, `ai-story.drop`, `ai-run.cancel`, ...), `entity_type`, `entity_id`, `changes[]` (`{field, before, after}`, secrets never logged), `reason`, `ip`. Indexes: `{entity_type, entity_id, created_at}`, `{actor, created_at}`, `created_at`.
 
 **`ai_graph_checkpoints`**, **`ai_graph_checkpoint_writes`**: owned by `MongoDBSaver`; TTL via its `ttl` option.
 
@@ -1142,11 +1143,11 @@ All fields snake_case; `timestamps: {createdAt: 'created_at', updatedAt: 'update
 | `news.repository.ts` | Add `origin` to the field lists of the admin lists (F21). |
 | `news.service.ts` | Export `ensureUniqueSlug`. Publish guard for `origin: 'ai'` in all four update functions (§9.9). |
 | `workflow.service.ts` | Same publish guard on final-stage approval; approving the `fact-checking` stage of an AI draft marks it fact-checked (§9.9). |
-| `notification.{model,enum,type,validator}.ts` | Types `ai-drafts-ready`, `ai-review-requested`, `ai-alert`. |
-| `notification.service.ts` `createNotification` | Optional recipient `metadata` (link) for audience fan-out. |
+| `notification.{model,enum,type,validator}.ts` | Type `ai-alert` (done); `ai-review-requested` in Phase 2 and `ai-drafts-ready` in Phase 3. |
+| `notification.service.ts` `createNotification` | Optional recipient `metadata` (link) for audience fan-out (done). |
 | `events/event-publisher.ts` | Add the `ai.*` events of §14.2 to `TAppEvent`. |
-| `routes/index.ts` | Mount the nine `ai-*` route modules. |
-| `infra/docker/Dockerfile`, `docker-compose.prod.yml` | Build from the repo root with the root lockfile (F16); `ai-worker` and `qdrant` services (§2.1). |
+| `routes/index.ts` | Mount the nine `ai-*` route modules (five done: setting, source, run, command, audit log). |
+| `infra/docker/Dockerfile`, `docker-compose.prod.yml` | Build from the repo root with the root lockfile (F16) and the `ai-worker` service (done); `qdrant` service in Phase 2 (§2.1). |
 | `jest.config.ts` | `eventsource-parser` in the `transformIgnorePatterns` allow-list (F20). |
 | Frontend `NewsArticleForm` | `sources` list editor (F3). |
 | Frontend article page (public) | A short note on articles with `origin: 'ai'`, if the owner wants one (Q5). |
@@ -1177,13 +1178,13 @@ flowchart LR
 | `ai_articles` | 30 days; **180 days** for members of stories whose draft was published | TTL on `expire_at`. The status sync (§13.3) extends `expire_at` when a draft is published, so the evidence behind a published article survives a complaint window. |
 | Qdrant points | Article points as long as the article; news points 7 days | Daily prune of article points whose MongoDB document is gone and of news points older than 7 days, plus reconciliation |
 | `ai_stories` | 90 days after last activity | TTL on `expire_at`, pushed forward on each change |
-| `ai_runs` | 180 days | TTL |
+| `ai_runs` | 180 days | TTL on `expire_at` |
 | Checkpoints | 30 days since last write | `MongoDBSaver` `ttl` |
-| `ai_commands` | 30 days | TTL |
+| `ai_commands` | 30 days | TTL on `expire_at` |
 | `ai_eval_sets` (frozen source texts) | 180 days unless pinned | TTL on `expire_at` |
 | `ai_generations`, `ai_usage`, `ai_budget_months`, `ai_audit_logs` | Permanent (small) | Provenance and accounting |
 
-Changing a TTL needs `collMod`; a super-admin action in Settings runs it and is audited.
+Each document carries its own `expire_at`, so a changed retention applies to new documents without touching an index. Only the checkpoints' TTL sits in the index (`collMod`). The super-admin screen for retention comes with Phase 4 and is audited.
 
 ## 7. Vector layer
 
@@ -1957,7 +1958,7 @@ flowchart LR
 | Evaluation sets and runs | Models | Blind comparison before a route change (§10.10) |
 | Budget caps | Settings | Monthly (≤ super-admin ceiling), per agent, per run; alert % |
 | Re-run and recovery | Runs, Stories, provenance panel | §4.8 |
-| Rate limits | API services | `run_now_per_hour`, `previews_per_day`, `draft_now_per_day`; express-rate-limit on AI command routes; fetch politeness (§5.2); LLM concurrency (`maxConcurrency`) |
+| Rate limits | API services | `run_now_per_hour`, `previews_per_day`, `draft_now_per_day`; express-rate-limit on AI command routes (test fetch: 30 per 15 minutes); fetch politeness (§5.2); LLM concurrency (`maxConcurrency`) |
 | Retention | Settings (super-admin) | §6.4 |
 
 ### 11.3 Permissions
@@ -1991,18 +1992,20 @@ Policy arrays in `ai-*.policy.ts`: `AI_SUPER_ROLES = ['super-admin']`, `AI_ADMIN
 - `ai_commands`: who asked the worker to do what, and the result.
 - `ai_generations`: persona version, prompt hash, house rules version, profile, model, served profile and model, fallback attempts, thinking level, delivery, source snapshot, checks and cost for every draft.
 - `ArticleVersion` 1 (the AI original) plus every human edit; the workflow stage history (existing).
-- `ai_runs.log`: node start and finish lines, errors, resume events.
+- `ai_runs.log`: node start and finish lines, warnings, resume events.
 
 ## 12. Admin panel
 
-Add an "AI Automation" group to `apps/frontend/src/data/admin-menu-items.ts`; `proxy.ts` derives route roles from that tree. Pages under `src/app/(dashboard)/admin/ai-automation/`, each with `_components/`. Services `src/services/admin-ai-{setting,source,persona,run,story,generation,eval,audit-log,command}.service.ts` on `lib/admin-api.ts`; types in `src/types/admin-ai-*.type.ts`; react-query for server state, `react-hook-form` + `zod` for forms, `useAlert()` for destructive actions, `DataTable`, `Switch` and `Chart` components.
+The "AI Automation" group in `apps/frontend/src/data/admin-menu-items.ts` holds the pages; `proxy.ts` derives route roles from that tree. Pages under `src/app/(dashboard)/admin/ai-automation/`, each with `_components/`. Service `src/services/admin-ai-automation.service.ts` on `lib/admin-api.ts`; types in `src/types/admin-ai-automation.type.ts`; react-query for server state, `react-hook-form` + `zod` for forms, `useAlert()` for destructive actions, `DataTable`, `Switch` and `Chart` components.
 
-Buttons that ask the worker for something (test fetch, Run now, preview, redraft, ...) show the command's progress by polling `GET /api/ai-command/:id`.
+Buttons whose answer comes from the worker (test fetch, preview, redraft, ...) show the command's progress by polling `GET /api/ai-command/:id`. A run is followed on its own page, which refreshes while the run is going on.
+
+Built: Overview, Sources, Schedule, Runs and Audit log, with what the Collector needs. The columns and controls below that belong to stories, drafts, cost and models come with their phases.
 
 | Route | Screen | Key controls |
 |---|---|---|
-| `/admin/ai-automation` | Overview | Master switch, emergency stop, agent pause toggles, run mode badge and switch, worker heartbeat (red banner after 3 min), next runs, last 5 runs, month-to-date spend vs budget, drafts this week, acceptance rate, source health summary, Run now |
-| `/admin/ai-automation/sources` | Sources (Collector) | Table with health badges; add/edit modal (§5.3); test fetch; terms review; pause until; soft delete and restore |
+| `/admin/ai-automation` | Overview | Master switch, emergency stop, agent pause toggles, run mode badge and switch, worker heartbeat (banner after 1 min without one), next runs, last 5 runs, month-to-date spend vs budget, drafts this week, acceptance rate, source health summary, Run now |
+| `/admin/ai-automation/sources` | Sources (Collector) | List with health badges; a page each for adding and editing (§5.3); test fetch; terms review; pause until; soft delete, with restore in the admin panel's Recycle Bin |
 | `/admin/ai-automation/schedule` | Schedule and limits | Timezone, time chips ("N runs per 24 h", next times), limits, category quotas, review gate (on, timeout, policy, roles) |
 | `/admin/ai-automation/stories` | Stories and queue (Curator) | Day picker and slot tabs; rank, working title, category, independent outlets, newest article, score, status, persona; expand for members and update notes; drop, defer, pin, persona, title, category, merge, split, draft now; a review banner with Approve and Cancel and the deadline when a run is `awaiting-review`; tabs for covered, dropped, drafted, shadowed, rejected with restore |
 | `/admin/ai-automation/personas` | Personas (Drafter) | List (active, default, routing, quota, current version); editor; versions tab with diff, side-by-side preview, publish, rollback; suggested versions from §13.4 |
@@ -2072,7 +2075,7 @@ The worker learns about publishes and deletions through the **status sync** (at 
 
 ## 14. API endpoints and events
 
-Conventions: kebab-case paths, Zod on every endpoint, `catchAsync`, `sendResponse` with `{success, message, data, meta}`, soft delete with `/permanent` and `/restore` where relevant. Not cached. Docs in `docs/apis/ai_<module>_apis/{api.md, collection.json}`. Endpoints that ask the worker to act create an `ai_commands` document and return `202` with the command id. In the Roles column, `read` = `AI_READ_ROLES`, `review` = `AI_REVIEW_ROLES`, `admin` = `AI_ADMIN_ROLES`, `super` = `AI_SUPER_ROLES` (§11.3).
+Conventions: kebab-case paths, Zod on every endpoint, `catchAsync`, `sendResponse` with `{success, message, data, meta}`, soft delete with `/permanent` and `/restore` where relevant. Not cached. Docs in `docs/apis/ai_<module>_apis/{ai_<module>.md, ai_<module>_collection.json}`. Endpoints marked with a command create an `ai_commands` document and return `202` with the command id. The endpoints of `ai-setting`, `ai-source`, `ai-run`, `ai-audit-log` and `ai-command` exist, except the ones for reindex, model test, review, rerun and usage. In the Roles column, `read` = `AI_READ_ROLES`, `review` = `AI_REVIEW_ROLES`, `admin` = `AI_ADMIN_ROLES`, `super` = `AI_SUPER_ROLES` (§11.3).
 
 ### 14.1 Endpoints
 
@@ -2080,12 +2083,13 @@ Conventions: kebab-case paths, Zod on every endpoint, `catchAsync`, `sendRespons
 |---|---|---|---|
 | `ai-setting` | `GET /api/ai-setting` | read | Settings, worker status, next run times |
 | | `PATCH /api/ai-setting` | admin (super-admin keys checked in the service) | Update; bumps `version`; audited |
-| | `POST /api/ai-setting/stop` | admin | Emergency stop (command `system.stop`) |
+| | `POST /api/ai-setting/stop` | admin | Emergency stop (§3.6) |
 | | `POST /api/ai-setting/reindex` | super | Rebuild Qdrant (command `index.rebuild`), also the embedding migration (§7.5) |
 | | `POST /api/ai-setting/models/:key/test` | admin | One tiny structured call on a profile (command `model.test`); sets `tested_at` |
 | `ai-source` | `GET /api/ai-source`, `GET /:id` | read | List (`is_enabled`, `health_status`, search) and detail |
 | | `POST`, `PATCH /:id`, `DELETE /:id`, `DELETE /:id/permanent`, `POST /:id/restore` | admin | CRUD |
-| | `POST /api/ai-source/test`, `POST /:id/test` | admin | Test fetch (command `source.test`: at most 5 items, 20 s) |
+| | `POST /:id/terms` | admin | Record a terms review; also unblocks a blocked source |
+| | `POST /api/ai-source/test`, `POST /:id/test` | admin | Test fetch of unsaved or saved settings (command `source.test`: at most 5 articles, 45 s) |
 | `ai-persona` | `GET /api/ai-persona`, `GET /:id`, `GET /:id/versions` | read | List, detail, versions |
 | | `POST`, `PATCH /:id`, `DELETE /:id`, `POST /:id/restore` | admin | CRUD (delete refused for the default) |
 | | `POST /:id/versions` | admin | Create a draft version |
@@ -2094,8 +2098,8 @@ Conventions: kebab-case paths, Zod on every endpoint, `catchAsync`, `sendRespons
 | | `POST /:id/preview` | admin | `{version, story_ids[]}` or `{sample_text}` (command `persona.preview`) |
 | | `POST /:id/review` | admin | Suggest a version from editor feedback (command `persona.review`) |
 | `ai-run` | `GET /api/ai-run`, `GET /:id` | read | List (`status`, `trigger`, dates) and detail with timeline, log, commands |
-| | `POST /api/ai-run` | admin | Run now `{mode?}` (command `run.start`) |
-| | `POST /:id/cancel` | admin | Cancel (command `run.cancel`) |
+| | `POST /api/ai-run` | admin | Run now; `202` with the queued run. From Phase 2 `{mode?}` |
+| | `POST /:id/cancel` | admin | Cancel; `202` |
 | | `POST /:id/review` | review | `{action: approve or cancel, note}` (command `run.review`) |
 | | `POST /:id/rerun` | admin | `{node}`: repeat that node and everything after it (command `run.rerun-node`) |
 | | `GET /api/ai-run/usage?month=YYYY-MM` | read | Cost by agent, task, profile, model, day vs budget |
@@ -2122,14 +2126,12 @@ Conventions: kebab-case paths, Zod on every endpoint, `catchAsync`, `sendRespons
 
 ### 14.2 Events
 
-Emitted and handled inside the worker by the in-process bus (F8). Cross-process communication is MongoDB only.
+Emitted and handled inside the worker by the in-process bus (F8), from Phase 2 on. The Collector's four alerts (a run failed, slots missed, a source failing, a source blocked) call the `Notifier` port directly, because each has one receiver. Cross-process communication is MongoDB only.
 
 | Event | Payload | Subscriber |
 |---|---|---|
 | `ai.run.started` | `{run_id, slot_key, mode}` | Log |
-| `ai.run.completed` | `{run_id, status, stats, drafts_saved}` | Log; alert when `partial`. The digest is sent by the `notify` node (§9.11) |
-| `ai.run.failed` | `{run_id, node, error}` | Alert to admins |
-| `ai.run.missed` | `{slot_key}` | Alert |
+| `ai.run.completed` | `{run_id, status, stats, drafts_saved}` | Log. The digest is sent by the `notify` node (§9.11) |
 | `ai.queue.review-requested` | `{run_id, story_count, deadline_at}` | Notification to reviewers |
 | `ai.queue.reviewed` | `{run_id, action, by, timed_out}` | Log |
 | `ai.draft.created` | `{news_id, generation_id, story_id}` | Counters |
@@ -2137,12 +2139,11 @@ Emitted and handled inside the worker by the in-process bus (F8). Cross-process 
 | `ai.model.blocked` | `{task, generation_id?, profile, stop_reason}` | Counters; alert above 3 refused stories per run |
 | `ai.budget.threshold-reached` | `{month_key, spent_usd, budget_usd}` | Alert |
 | `ai.budget.exhausted` | `{month_key, agent, spent_usd}` | Alert |
-| `ai.source.failing`, `ai.source.blocked` | `{source_id, consecutive_failures, last_error}` | Alert |
 | `news.created` (existing, finally emitted) | `{newsId, authorId}` | None today |
 
 ## 15. Observability
 
-- **Run records first.** `ai_runs` (stats per node, errors, capped log, cost), `ai_generations`, `ai_usage` and `ai_commands` drive the admin screens. A node wrapper `withNodeLog(node, fn)` writes start, finish, duration and error lines. stdout goes to Docker's json-file logging; logs never contain keys, and source text in logs is cut to 200 characters.
+- **Run records first.** `ai_runs` (results per source, stats per node, capped log, cost), `ai_generations`, `ai_usage` and `ai_commands` drive the admin screens. A wrapper around every node writes its start, finish and duration. stdout goes to Docker's json-file logging; logs never contain keys, and source text in logs is cut to 200 characters.
 - **Tracing is optional** (`AI_TRACING`):
 
 | Option | Cost and licence | Notes |
@@ -2153,7 +2154,7 @@ Emitted and handled inside the worker by the in-process bus (F8). Cross-process 
 
 LangGraph Platform, Server, Cloud and Studio are not needed.
 - **Metrics** (`stats.*`): sources ok/failed, items new/duplicate/partial, embedded, pairs auto/LLM, stories new/grown, covered, queued/deferred, generations succeeded/failed/refused/flagged, blocked responses by reason, fallbacks used per profile, Flex sheds, drafts saved, node durations, resumes after crash; tokens and cost per task and profile.
-- **Alerts** (notifications to admins, web channel, email optional): run failed or `partial`; slot missed; source failing or blocked; budget 80% and 100%; drafting deadline passed; more than 3 refused stories or more than 5 fallbacks in a run; served model differs from the profile's model (provider auto-routing); a price change in a profile takes effect within 7 days; review timed out; worker heartbeat stale (shown as a banner, since a dead worker cannot alert; an external uptime check on the Docker healthcheck is optional). A `/metrics` endpoint stays out (F18).
+- **Alerts** (notifications to admins, web channel, email optional): run failed; slot missed; source failing or blocked (these exist). A `partial` run sends none: its failing sources have their own alert. Later phases add budget 80% and 100%; drafting deadline passed; more than 3 refused stories or more than 5 fallbacks in a run; served model differs from the profile's model (provider auto-routing); a price change in a profile takes effect within 7 days; review timed out; worker heartbeat stale (shown as a banner, since a dead worker cannot alert; an external uptime check on the Docker healthcheck is optional). A `/metrics` endpoint stays out (F18).
 
 ## 16. Failure modes
 
@@ -2331,14 +2332,14 @@ Installed with Phase 1: LangGraph, the checkpointer, `@langchain/core` and the s
 
 ## Appendix C: New environment variables (worker only)
 
-The worker also needs the API's MongoDB and Redis settings. `REVALIDATE_SECRET` stays empty there (F4).
+Phase 1 needs only the two `SCRAPER_*` variables. The worker also needs the API's MongoDB and Redis settings. From Phase 3 on `REVALIDATE_SECRET` is empty there (F4).
 
 | Variable | Example | Notes |
 |---|---|---|
 | `GEMINI_API_KEY` | | Gemini Developer API, paid tier only; a different key in development and production |
 | `QDRANT_URL`, `QDRANT_API_KEY` | `http://qdrant:6333` | |
 | `AI_MODEL_CACHE_DIR` | `/app/.cache/models` | Mounted volume |
-| `SCRAPER_USER_AGENT`, `SCRAPER_CONTACT_URL` | `ZNewsBot/1.0 (+https://…/bot)` | |
+| `SCRAPER_USER_AGENT`, `SCRAPER_CONTACT_URL` | `ZNewsBot/1.0`, `https://…/bot` | Phase 1. Sent together as `ZNewsBot/1.0 (+https://…/bot)` |
 | `AI_DRAFT_SINK` | `in-process` | Or `http` |
 | `AI_INTERNAL_API_URL`, `AI_INTERNAL_TOKEN` | | Only with `AI_DRAFT_SINK=http` |
 | `AI_TRACING` | `none` | `langfuse` or `langsmith` |
