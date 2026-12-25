@@ -23,8 +23,8 @@ const CardHeader: React.FC<ComponentProps<"div">> = ({
   />
 );
 
-const CardTitle: React.FC<ComponentProps<"h3">> = ({ className, ...props }) => (
-  <h3
+const CardTitle: React.FC<ComponentProps<"h2">> = ({ className, ...props }) => (
+  <h2
     className={cn(
       "text-xl leading-none font-semibold tracking-tight",
       className,
