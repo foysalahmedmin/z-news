@@ -1,7 +1,9 @@
-import CategoryNewsFeaturedSection from "@/components/(common)/category-page/CategoryNewsFeaturedSection";
-import CategoryNewsMoreSection from "@/components/(common)/category-page/CategoryNewsMoreSection";
 import CategoryNewsPageHeaderSection from "@/components/(common)/category-page/CategoryNewsPageHeaderSection";
 import CategoryNewsSection from "@/components/sections/CategoryNewsSection";
+import NewsLeadGridSection, {
+  LEAD_GRID_ITEMS,
+} from "@/components/sections/NewsLeadGridSection";
+import NewsMoreSection from "@/components/sections/NewsMoreSection";
 import CategoryNewsSectionSkeleton from "@/components/skeletons/sections-skeleton/CategoryNewsSectionSkeleton";
 import { fetchCategory } from "@/services/category.service";
 import { fetchBulkNews } from "@/services/news.service";
@@ -25,10 +27,10 @@ export const generateMetadata = async ({ params }: Props) => {
   const decodedSlug = decodeURIComponent(slug);
 
   const { data } = await fetchCategory(decodedSlug);
-  if (!data) return { title: "Category Not Found" };
+  if (!data) return { title: "বিভাগ পাওয়া যায়নি" };
   return {
-    title: `${data?.name} - Z-News`,
-    description: data?.description,
+    title: data.name,
+    description: data.description || `${data.name} বিভাগের সর্বশেষ সংবাদ।`,
   };
 };
 
@@ -40,43 +42,54 @@ const CategoryNewPage = async ({ params }: Props) => {
   if (!data) notFound();
 
   // First page of the archive is server-rendered so its links are in the HTML.
-  const moreNews = await fetchBulkNews({
-    page: 1,
-    limit: 12,
-    category: data._id,
-    sort: "-published_at",
-  });
-
-  const hasSubCategory = data?.children && data?.children.length > 0;
+  const [leadNews, moreNews] = await Promise.all([
+    fetchBulkNews({
+      page: 1,
+      limit: LEAD_GRID_ITEMS,
+      category: data._id,
+      sort: "-is_featured,-published_at",
+    }),
+    fetchBulkNews({
+      page: 1,
+      limit: 15,
+      category: data._id,
+      sort: "-published_at",
+    }),
+  ]);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] md:min-h-[calc(100vh-8rem)]">
       <CategoryNewsPageHeaderSection category={data} />
-      <div className="space-y-10 py-6 md:space-y-16 md:py-10">
-        <CategoryNewsFeaturedSection category={data} />
-
-        {hasSubCategory && (
-          <>
-            {data?.children?.map((category) => (
-              <Suspense
-                key={category._id}
-                fallback={
-                  <div>
-                    <CategoryNewsSectionSkeleton />
-                  </div>
-                }
-              >
-                <CategoryNewsSection category={category} />
-              </Suspense>
-            ))}
-          </>
+      <div className="space-y-8 py-4 md:space-y-16 md:py-10">
+        {leadNews.data?.length ? (
+          <NewsLeadGridSection data={leadNews.data} />
+        ) : (
+          <p className="text-muted-foreground container py-10 text-center">
+            এই বিভাগে এখনো কোনো সংবাদ নেই।
+          </p>
         )}
+
+        {data.children?.map((category) => (
+          <Suspense
+            key={category._id}
+            fallback={<CategoryNewsSectionSkeleton />}
+          >
+            <CategoryNewsSection
+              category={category}
+              shown={leadNews.data?.map((item) => item._id)}
+            />
+          </Suspense>
+        ))}
 
         <div className="container">
           <hr />
         </div>
 
-        <CategoryNewsMoreSection category={data} initial={moreNews} />
+        <NewsMoreSection
+          query={{ category: data._id }}
+          initial={moreNews}
+          excludeIds={leadNews.data?.map((item) => item._id)}
+        />
       </div>
     </div>
   );

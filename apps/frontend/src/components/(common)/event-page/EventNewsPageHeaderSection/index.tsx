@@ -10,14 +10,12 @@ const EventNewsPageHeaderSection: React.FC<EventNewsPageHeaderSectionProps> = ({
 }) => {
   return (
     <section>
-      <div className="bg-accent text-accent-foreground shadow">
-        <div className="space-y-4 py-6">
-          <div className="container flex items-center gap-2 md:gap-4">
-            {event?.icon && (
-              <Icon className="size-8 md:size-10" name={event?.icon || ""} />
-            )}
-            <h1 className="text-xl font-bold md:text-3xl">{event?.name}</h1>
-          </div>
+      <div className="bg-muted py-4 shadow md:py-6">
+        <div className="container flex items-center gap-2 md:gap-4">
+          {event?.icon && (
+            <Icon className="size-7 md:size-10" name={event.icon} />
+          )}
+          <h1 className="text-2xl font-bold md:text-3xl">{event?.name}</h1>
         </div>
       </div>
     </section>
