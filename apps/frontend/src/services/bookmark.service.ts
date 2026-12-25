@@ -38,9 +38,10 @@ export const updateBookmark = async (
   return response.data as TBookmarkResponse;
 };
 
+/** Without a list (null) the bookmark leaves the one it is in. */
 export const moveBookmarkToReadingList = async (
   bookmarkId: string,
-  readingListId: string,
+  readingListId: string | null,
 ): Promise<TBookmarkResponse> => {
   const response = await api.patch(`/api/bookmark/${bookmarkId}/move`, {
     reading_list_id: readingListId,
@@ -67,15 +68,27 @@ export const fetchMyReadingLists = async (): Promise<TReadingListsResponse> => {
 export const fetchPublicReadingLists = async (
   limit?: number,
 ): Promise<TReadingListsResponse> => {
-  const queryString = limit ? `?${new URLSearchParams({ limit: String(limit) }).toString()}` : "";
-  const response = await api.get(`/api/bookmark/reading-list/public${queryString}`);
+  const queryString = limit ? `?limit=${limit}` : "";
+  const response = await api.get(
+    `/api/bookmark/reading-list/public${queryString}`,
+  );
   return response.data as TReadingListsResponse;
 };
+
+export const fetchFollowedReadingLists =
+  async (): Promise<TReadingListsResponse> => {
+    const response = await api.get("/api/bookmark/reading-list/following");
+    return response.data as TReadingListsResponse;
+  };
 
 export const fetchReadingList = async (
   readingListId: string,
 ): Promise<TReadingListResponse> => {
-  const response = await api.get(`/api/bookmark/reading-list/${readingListId}`);
+  // Server-rendered pages keep it for a minute; browsers ignore the option.
+  const response = await api.get(
+    `/api/bookmark/reading-list/${readingListId}`,
+    { next: { revalidate: 60 } },
+  );
   return response.data as TReadingListResponse;
 };
 
@@ -93,7 +106,9 @@ export const updateReadingList = async (
 export const deleteReadingList = async (
   readingListId: string,
 ): Promise<TReadingListResponse> => {
-  const response = await api.delete(`/api/bookmark/reading-list/${readingListId}`);
+  const response = await api.delete(
+    `/api/bookmark/reading-list/${readingListId}`,
+  );
   return response.data as TReadingListResponse;
 };
 
