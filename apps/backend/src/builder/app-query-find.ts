@@ -70,7 +70,11 @@ class AppQueryFind<T> {
   }
 
   search(applicableFields: (keyof T)[]): this {
-    const searchValue = this.query_params.search;
+    // Search text is literal: "(" or "?" must not become a (broken) regex.
+    const searchValue = String(this.query_params.search ?? '').replace(
+      /[.*+?^${}()|[\]\\]/g,
+      '\\$&',
+    );
     if (searchValue) {
       this.search_filter = {
         $or: applicableFields.map((field) => ({

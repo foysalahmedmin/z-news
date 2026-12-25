@@ -45,6 +45,18 @@ describe('AppQueryFind', () => {
     });
   });
 
+  it('searches for the literal text', () => {
+    const q = new AppQueryFind(Model, { search: 'who? (2026)' }).search([
+      'title',
+    ]);
+
+    expect(q.query.getFilter()).toEqual({
+      $and: [
+        { $or: [{ title: { $regex: 'who\\? \\(2026\\)', $options: 'i' } }] },
+      ],
+    });
+  });
+
   it('paginates by default (20) and caps the limit at 100', () => {
     const byDefault = new AppQueryFind(Model, {}).paginate();
     expect(byDefault.query.getOptions()).toMatchObject({ limit: 20, skip: 0 });
