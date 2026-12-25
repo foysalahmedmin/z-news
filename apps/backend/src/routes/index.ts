@@ -6,6 +6,7 @@ import BookmarkRoutes from '../modules/bookmark/bookmark.route';
 import categoryRoutes from '../modules/category/category.route';
 import { EnhancedCommentRoutes } from '../modules/comment/comment-enhanced.route';
 import CommentRoutes from '../modules/comment/comment.route';
+import ContactRoutes from '../modules/contact/contact.route';
 import DashboardRoutes from '../modules/dashboard/dashboard.route';
 import eventRoutes from '../modules/event/event.route';
 import fileRoutes from '../modules/file/file.route';
@@ -76,6 +77,10 @@ const moduleRoutes = [
   {
     path: '/comment',
     route: CommentRoutes,
+  },
+  {
+    path: '/contact',
+    route: ContactRoutes,
   },
   {
     path: '/reaction',

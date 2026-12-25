@@ -90,6 +90,7 @@ const config = {
 
   auth_user_email: process.env.AUTH_USER_EMAIL as string,
   auth_user_email_password: process.env.AUTH_USER_EMAIL_PASSWORD as string,
+  contact_email: process.env.CONTACT_EMAIL as string,
 
   smtp_host: process.env.SMTP_HOST as string,
   smtp_port: process.env.SMTP_PORT as string,

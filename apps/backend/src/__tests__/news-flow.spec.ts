@@ -26,6 +26,7 @@ jest.mock('../middlewares/rate-limit.middleware', () => ({
   authRateLimiter: (_r: unknown, _s: unknown, next: () => void) => next(),
   forgetPasswordRateLimiter: (_r: unknown, _s: unknown, next: () => void) =>
     next(),
+  contactRateLimiter: (_r: unknown, _s: unknown, next: () => void) => next(),
   globalRateLimiter: (_r: unknown, _s: unknown, next: () => void) => next(),
 }));
 jest.mock('../middlewares/auth.middleware', () =>

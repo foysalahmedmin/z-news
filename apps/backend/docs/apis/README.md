@@ -10,6 +10,7 @@ Each module has its own documentation file named `[module-name].md`:
 
 - **[Auth Module](auth_apis/auth.md)**: Authentication, Social Login, and Postman Collection.
 - **[User Module](user_apis/user.md)**: Profile management, Administrative controls, and Postman Collection.
+- **[Contact Module](contact_apis/contact.md)**: Contact form messages to the newsroom, and Postman Collection.
 - **[catalog.md](catalog.md)**: AI models, prompt libraries, and categorization.
 - **[payment.md](payment.md)**: Package subscriptions and wallet transactions.
 
