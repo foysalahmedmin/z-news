@@ -5,7 +5,11 @@ import { cn } from "@/lib/utils";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 
-const PasswordInput: React.FC<FormControlProps> = ({ className, ...props }) => {
+const PasswordInput: React.FC<FormControlProps & { toggleLabel?: string }> = ({
+  className,
+  toggleLabel = "পাসওয়ার্ড দেখুন",
+  ...props
+}) => {
   const [isShown, setIsShown] = useState(false);
 
   return (
@@ -17,7 +21,7 @@ const PasswordInput: React.FC<FormControlProps> = ({ className, ...props }) => {
       />
       <button
         type="button"
-        aria-label="পাসওয়ার্ড দেখুন"
+        aria-label={toggleLabel}
         aria-pressed={isShown}
         onClick={() => setIsShown(!isShown)}
         className="text-muted-foreground hover:text-foreground absolute inset-y-0 end-0 flex w-11 cursor-pointer items-center justify-center"
