@@ -25,7 +25,7 @@ const NotificationsBroadcastPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
 
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("-created_at");
@@ -66,7 +66,7 @@ const NotificationsBroadcastPage = () => {
   };
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader name="Broadcast" />
 
       <NotificationComposerSection />
@@ -95,7 +95,7 @@ const NotificationsBroadcastPage = () => {
           />
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 };
 

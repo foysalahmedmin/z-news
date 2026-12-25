@@ -24,7 +24,7 @@ const EventsPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
 
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("-published_at");
@@ -102,7 +102,7 @@ const EventsPage = () => {
   });
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Events"
         slot={
@@ -141,7 +141,7 @@ const EventsPage = () => {
         isOpen={isEditModalOpen}
         setIsOpen={setIsEditModalOpen}
       />
-    </main>
+    </div>
   );
 };
 

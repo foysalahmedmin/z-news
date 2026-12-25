@@ -48,3 +48,13 @@ export const formatDate = (
     });
   }
 };
+
+/** "Dec 25, 2026" or "Dec 25, 2026, 4:30 PM", for the English admin panel. */
+export const formatDateEn = (date?: Date | string | null, withTime = false) =>
+  date
+    ? new Date(date).toLocaleString("en-US", {
+        timeZone: SETTINGS.timezone,
+        dateStyle: "medium",
+        timeStyle: withTime ? "short" : undefined,
+      })
+    : "–";

@@ -3,6 +3,7 @@
 import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { FormControl } from "@/components/ui/FormControl";
 import useAlert from "@/hooks/ui/useAlert";
 import { deleteMedia, fetchMedia } from "@/services/media.service";
 import type { TMedia } from "@/types/media.type";
@@ -15,19 +16,12 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import MediaDataTableSection from "./_components/MediaDataTableSection";
 
-// Mirrors apps/frontend's Files admin UI (see
-// app/(dashboard)/admin/files/page.tsx) — Media's list/search/filter is
-// route-based (not modal-based) the same way, with dedicated add/edit
-// routes rather than an inline modal. GET /api/media is fully public (no
-// auth middleware — see media.route.ts), but this page is only reachable
-// from the admin dashboard, so it goes through media.service.ts's
-// admin-api-backed calls like every other admin list page.
 const MediaPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
   const router = useRouter();
 
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("-created_at");
@@ -90,7 +84,7 @@ const MediaPage = () => {
   });
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Media"
         slot={
@@ -101,34 +95,36 @@ const MediaPage = () => {
       />
       <Card>
         <CardContent>
-          <div className="mb-4 flex gap-4">
-            <select
+          <div className="mb-4 grid grid-cols-2 gap-2 md:max-w-md">
+            <FormControl
+              as="select"
+              aria-label="Type"
               value={typeFilter}
               onChange={(e) => {
                 setTypeFilter(e.target.value);
-                setPage(0);
+                setPage(1);
               }}
-              className="rounded-md border px-3 py-2 text-sm"
             >
-              <option value="all">All Types</option>
+              <option value="all">All types</option>
               <option value="image">Images</option>
               <option value="video">Videos</option>
               <option value="audio">Audio</option>
               <option value="document">Documents</option>
-            </select>
-            <select
+            </FormControl>
+            <FormControl
+              as="select"
+              aria-label="Status"
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
-                setPage(0);
+                setPage(1);
               }}
-              className="rounded-md border px-3 py-2 text-sm"
             >
-              <option value="all">All Status</option>
+              <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
               <option value="archived">Archived</option>
-            </select>
+            </FormControl>
           </div>
           <MediaDataTableSection
             data={data?.data || []}
@@ -150,7 +146,7 @@ const MediaPage = () => {
           />
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 };
 

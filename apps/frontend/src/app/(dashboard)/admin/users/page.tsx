@@ -65,8 +65,8 @@ const UsersPage = () => {
   });
 
   return (
-    <main className="space-y-6">
-      <PageHeader name="users" />
+    <div className="space-y-6">
+      <PageHeader name="Users" />
       <UsersStatisticsSection data={data?.data || []} />
       <Card>
         <CardContent>
@@ -84,7 +84,7 @@ const UsersPage = () => {
         isOpen={isEditModalOpen}
         setIsOpen={setIsEditModalOpen}
       />
-    </main>
+    </div>
   );
 };
 

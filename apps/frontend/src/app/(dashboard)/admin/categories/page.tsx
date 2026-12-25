@@ -31,7 +31,7 @@ const CategoriesPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
 
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("sequence");
@@ -119,7 +119,7 @@ const CategoriesPage = () => {
   });
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Categories"
         slot={
@@ -162,7 +162,7 @@ const CategoriesPage = () => {
         isOpen={isEditModalOpen}
         setIsOpen={setIsEditAddModalOpen}
       />
-    </main>
+    </div>
   );
 };
 

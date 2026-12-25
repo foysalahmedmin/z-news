@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import React, { Fragment, useCallback, useMemo } from "react";
+import React, { useCallback, useId, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormControl } from "@/components/ui/FormControl";
 
@@ -27,6 +27,7 @@ const Pagination: React.FC<PaginationProps> = ({
   options: limitOptions = [5, 10, 20, 50],
   showInfo = true,
 }) => {
+  const limitId = useId();
   const totalPages = Math.ceil(total / limit);
   const startItem = Math.min((page - 1) * limit + 1, total);
   const endItem = Math.min(page * limit, total);
@@ -94,108 +95,96 @@ const Pagination: React.FC<PaginationProps> = ({
     [totalPages, setPage],
   );
 
-  // Don't render if there's no data or only one page
   if (total === 0) return null;
 
+  const step = (to: number, label: string, icon: React.ReactNode) => (
+    <Button
+      onClick={() => handlePageChange(to)}
+      disabled={to < 1 || to > totalPages}
+      aria-label={label}
+      variant="ghost"
+      shape="icon"
+      size="none"
+      className="size-11 md:size-8"
+    >
+      {icon}
+    </Button>
+  );
+
   return (
-    <div
+    <nav
+      aria-label="Pages"
       className={cn(
-        "flex flex-col items-center justify-between gap-4 px-4 py-3 sm:flex-row sm:gap-0",
+        "text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm max-md:justify-between",
         className,
       )}
     >
-      {/* Results Info */}
       {showInfo && (
-        <div className="text-muted-foreground text-sm">
-          {total > 0 ? (
-            <>
-              Showing <span className="font-medium">{startItem}</span> to{" "}
-              <span className="font-medium">{endItem}</span> of{" "}
-              <span className="font-medium">{total}</span> results
-            </>
-          ) : (
-            "No results found"
+        <p>
+          {startItem}–{endItem} of {total}
+        </p>
+      )}
+
+      <div className="flex items-center gap-2">
+        <label htmlFor={limitId}>Rows</label>
+        <FormControl
+          as="select"
+          className="w-20 md:h-8"
+          id={limitId}
+          value={limit}
+          onChange={(e) => handleLimitChange(Number(e.target.value))}
+        >
+          {limitOptions.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </FormControl>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center gap-1 max-md:w-full max-md:justify-between md:ms-auto">
+          {step(
+            page - 1,
+            "Previous page",
+            <ChevronLeft className="size-5 rtl:rotate-180" />,
+          )}
+
+          {/* Phones: a row of numbers would not leave room for a thumb. */}
+          <span className="md:hidden">
+            Page {page} of {totalPages}
+          </span>
+
+          <div className="flex items-center gap-1 max-md:hidden">
+            {pages.map((p, index) =>
+              p === "..." ? (
+                <span key={`page-${index}`} className="w-8 text-center">
+                  …
+                </span>
+              ) : (
+                <Button
+                  key={`page-${index}`}
+                  onClick={() => handlePageChange(p as number)}
+                  aria-label={`Page ${p}`}
+                  aria-current={p === page ? "page" : undefined}
+                  shape="icon"
+                  variant={p === page ? "default" : "ghost"}
+                  size="sm"
+                >
+                  {p}
+                </Button>
+              ),
+            )}
+          </div>
+
+          {step(
+            page + 1,
+            "Next page",
+            <ChevronRight className="size-5 rtl:rotate-180" />,
           )}
         </div>
       )}
-
-      {/* Controls */}
-      <div className="flex flex-col items-center gap-4 sm:flex-row">
-        {/* Limit Selector */}
-        <div className="flex items-center space-x-2">
-          <label
-            htmlFor="limit"
-            className="text-muted-foreground text-sm font-medium"
-          >
-            Rows per page:
-          </label>
-          <FormControl
-            as="select"
-            className="h-8 w-16 px-0 text-center"
-            id="limit"
-            value={limit}
-            onChange={(e) => handleLimitChange(Number(e.target.value))}
-          >
-            {limitOptions.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-          </FormControl>
-        </div>
-
-        {/* Pagination Buttons */}
-        {totalPages > 1 && (
-          <div className="flex items-center space-x-1">
-            {/* Previous Button */}
-            <Button
-              onClick={() => handlePageChange(page - 1)}
-              disabled={page <= 1}
-              aria-label="Previous page"
-              variant="ghost"
-              shape={"icon"}
-              size={"sm"}
-            >
-              <ChevronLeft className="size-6" />
-            </Button>
-
-            {/* Page Numbers */}
-            {pages.map((p, index) => (
-              <Fragment key={`page-${index}`}>
-                {p === "..." ? (
-                  <span className="text-muted-foreground inline-flex size-8 items-center justify-center pb-1.5 text-sm font-medium">
-                    ...
-                  </span>
-                ) : (
-                  <Button
-                    onClick={() => handlePageChange(p as number)}
-                    aria-label={`Go to page ${p}`}
-                    aria-current={p === page ? "page" : undefined}
-                    shape={"icon"}
-                    variant={p === page ? "default" : "outline"}
-                    size={"sm"}
-                  >
-                    {p}
-                  </Button>
-                )}
-              </Fragment>
-            ))}
-
-            {/* Next Button */}
-            <Button
-              onClick={() => handlePageChange(page + 1)}
-              disabled={page >= totalPages}
-              aria-label="Next page"
-              variant="ghost"
-              shape={"icon"}
-              size={"sm"}
-            >
-              <ChevronRight className="size-6" />
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
+    </nav>
   );
 };
 

@@ -28,7 +28,7 @@ const NewsHeadlinePage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
 
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("-published_at");
@@ -86,7 +86,7 @@ const NewsHeadlinePage = () => {
   });
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="News Headlines"
         slot={
@@ -126,7 +126,7 @@ const NewsHeadlinePage = () => {
         isOpen={isEditModalOpen}
         setIsOpen={setIsEditModalOpen}
       />
-    </main>
+    </div>
   );
 };
 

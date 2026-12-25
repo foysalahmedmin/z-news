@@ -101,7 +101,7 @@ const BadgesPage = () => {
   });
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Badges"
         slot={
@@ -139,7 +139,7 @@ const BadgesPage = () => {
         isOpen={isEditModalOpen}
         setIsOpen={setIsEditModalOpen}
       />
-    </main>
+    </div>
   );
 };
 

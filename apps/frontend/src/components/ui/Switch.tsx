@@ -5,6 +5,7 @@ type SwitchProps = {
   onChange?: (checked: boolean) => void;
   disabled?: boolean;
   label?: string;
+  "aria-label"?: string;
   id?: string;
 };
 
@@ -14,15 +15,17 @@ export const Switch: React.FC<SwitchProps> = ({
   onChange,
   disabled = false,
   label,
+  "aria-label": ariaLabel,
 }) => {
   return (
-    <label className="flex cursor-pointer items-center gap-2 select-none">
+    <label className="inline-flex cursor-pointer items-center gap-2 select-none pointer-coarse:min-h-10">
       <div className="relative inline-flex items-center">
         <input
           id={id}
           type="checkbox"
           checked={checked}
           disabled={disabled}
+          aria-label={ariaLabel}
           onChange={(e) => onChange?.(e.target.checked)}
           className="peer sr-only"
         />

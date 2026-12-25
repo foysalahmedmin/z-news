@@ -1,9 +1,11 @@
 "use client";
 
 import { useQueryState } from "@/hooks/ui/useQueryState";
+import { cn } from "@/lib/utils";
 import debounce from "@/utils/debounce";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { Button } from "./Button";
 import { Dropdown, DropdownContent, DropdownTrigger } from "./Dropdown";
 import { FormControl } from "./FormControl";
 import { Pagination } from "./Pagination";
@@ -36,6 +38,8 @@ export type TColumn<T, K extends keyof T = keyof T> = {
   align?: "start" | "center" | "end";
   style?: React.CSSProperties;
   className?: string;
+  /** `false` leaves the column out of the cards on phones. */
+  onPhone?: boolean;
 };
 
 export type TState = {
@@ -85,7 +89,6 @@ type SkeletonTableRowsProps = {
   cells: number;
 };
 
-// Columns Hook - Logic corrected!
 const useColumns = <T extends Record<string, unknown>>(
   initialColumns: TColumn<T>[],
 ) => {
@@ -113,7 +116,6 @@ const useColumns = <T extends Record<string, unknown>>(
   return { columns: processedColumns, selected, setSelected, toggler };
 };
 
-// Searching Hook - Logic corrected!
 const useSearching = <T extends Record<string, unknown>>(
   data: T[],
   columns: TColumn<T>[],
@@ -153,7 +155,6 @@ const useSearching = <T extends Record<string, unknown>>(
   return filteredData;
 };
 
-// Pagination Hook - Logic corrected!
 const usePagination = <T extends Record<string, unknown>>(
   data: T[],
   page: number,
@@ -175,7 +176,6 @@ const usePagination = <T extends Record<string, unknown>>(
   return paginatedData;
 };
 
-// Sorting Hook - Logic corrected!
 const useSorting = <T extends Record<string, unknown>>(
   data: T[],
   sort?: string,
@@ -233,21 +233,30 @@ const getSortIcon = (field: string, sort?: string) => {
   return <ChevronsUpDown className="h-4 w-4" />;
 };
 
-const SkeletonTableRows = ({ rows, cells }: SkeletonTableRowsProps) => {
-  const skeletonRows = useMemo(() => {
-    return Array.from({ length: rows }, (_, rowIndex) => (
-      <TableRow key={`skeleton-${rowIndex}`}>
-        {Array.from({ length: cells || 1 }, (_, cellIndex) => (
-          <TableCell key={`skeleton-cell-${rowIndex}-${cellIndex}`}>
-            <div className="bg-muted h-4 w-full animate-pulse rounded" />
-          </TableCell>
-        ))}
-      </TableRow>
-    ));
-  }, [rows, cells]);
+// Below `md` a row becomes a small card: the first searchable column on top,
+// the other columns as "label, value" pairs, the actions last.
+const ROW =
+  "max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:py-4";
+const CELL =
+  "max-md:min-w-0 max-md:p-0 max-md:break-words max-md:whitespace-normal";
 
-  return <>{skeletonRows}</>;
-};
+const SkeletonTableRows = ({ rows, cells }: SkeletonTableRowsProps) =>
+  Array.from({ length: rows }, (_, rowIndex) => (
+    <TableRow key={rowIndex} className={ROW}>
+      {Array.from({ length: cells || 1 }, (_, cellIndex) => (
+        <TableCell
+          key={cellIndex}
+          className={cn(
+            CELL,
+            cellIndex === 0 && "max-md:col-span-2",
+            cellIndex > 2 && "max-md:hidden",
+          )}
+        >
+          <div className="bg-muted h-4 w-full animate-pulse rounded" />
+        </TableCell>
+      ))}
+    </TableRow>
+  ));
 
 // Cell Content Component
 export const CellContent = <T extends Record<string, unknown>>({
@@ -259,7 +268,7 @@ export const CellContent = <T extends Record<string, unknown>>({
   const renderValue = (val: unknown): React.ReactNode => {
     if (React.isValidElement(val)) return val;
 
-    if (val === null || val === undefined) return "";
+    if (val === null || val === undefined || val === "") return "–";
 
     if (
       typeof val === "string" ||
@@ -304,6 +313,7 @@ const DataTable = <T extends Record<string, unknown>>({
   state,
   status,
 }: TDataTableProps<T>) => {
+  const topRef = useRef<HTMLDivElement>(null);
   const {
     isSearchProcessed = false,
     isSortProcessed = false,
@@ -389,14 +399,16 @@ const DataTable = <T extends Record<string, unknown>>({
   );
 
   // Search handler
-  const handleSearchChange = debounce((value: string | null) => {
-    onSearchChange(value || "");
+  const handleSearchChange = debounce((value: string) => {
+    onSearchChange(value);
+    onPageChange(1);
   }, 500);
 
   // Page handler
   const handlePageChange = useCallback(
     (page: number) => {
       onPageChange(page);
+      topRef.current?.scrollIntoView({ block: "start" });
     },
     [onPageChange],
   );
@@ -410,89 +422,105 @@ const DataTable = <T extends Record<string, unknown>>({
   );
 
   const { columns: processedColumns, selected, toggler } = useColumns(columns);
+  const sortable = isViewSort ? columns.filter((c) => c.isSortable) : [];
+  const mainField = (columns.find((c) => c.isSearchable) ?? columns[0])?.name;
+  const isActionsBeside =
+    processedColumns.filter(
+      ({ name, onPhone = true }) =>
+        onPhone && name !== mainField && name !== "Actions",
+    ).length %
+      2 ===
+    1;
 
   return (
-    <div className="w-full space-y-4">
-      <div className="flex w-full flex-col flex-wrap gap-4 lg:flex-row lg:items-center lg:justify-between">
-        {title && (
-          <div className="flex flex-1 items-center">
-            <h1 className="text-2xl font-bold">{title}</h1>
-          </div>
+    <div ref={topRef} className="w-full scroll-mt-20 space-y-4">
+      {title && <h2 className="text-xl font-semibold">{title}</h2>}
+
+      <div className="flex w-full flex-wrap items-center gap-2 md:gap-4">
+        {isViewSearch && (
+          <FormControl
+            className="w-auto min-w-0 flex-1"
+            as="input"
+            type="search"
+            aria-label="Search"
+            onChange={(e) => handleSearchChange(e.target.value)}
+            defaultValue={currentSearch}
+            placeholder="Search"
+          />
         )}
-        <div className="flex w-full flex-1 items-center gap-4">
-          {isViewSearch && (
-            <div className="flex-1">
-              <FormControl
-                className="w-full min-w-12"
-                as="input"
-                type="search"
-                onChange={(e) => handleSearchChange(e.target.value || null)}
-                defaultValue={currentSearch}
-                placeholder="Search"
-              />
-            </div>
-          )}
 
-          <Dropdown>
-            <DropdownTrigger className="" variant={"outline"}>
-              <span>Columns</span>
-            </DropdownTrigger>
-            <DropdownContent className="top-full right-0 mt-1 min-w-40">
-              <div className="bg-card text-card-foreground py-1">
-                <ul>
-                  {columns?.map((column) => (
-                    <li
-                      className="hover:bg-muted cursor-pointer rounded p-2 py-1"
-                      key={column.name}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        toggler(column);
-                      }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          className="accent-accent size-4 cursor-pointer"
-                          placeholder="column"
-                          type="checkbox"
-                          checked={selected?.includes(column?.name.toString())}
-                          onChange={() => {}} // Controlled by onClick above
-                          onClick={(e) => e.stopPropagation()}
-                          readOnly
-                        />
-                        {column.name}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </DropdownContent>
-          </Dropdown>
+        {sortable.length > 0 && (
+          <FormControl
+            as="select"
+            aria-label="Sort by"
+            className="w-36 md:hidden"
+            value={currentSort}
+            onChange={(e) => onSortChange(e.target.value)}
+          >
+            <option value="">Sort</option>
+            {sortable.map((column) => (
+              <React.Fragment key={column.name}>
+                <option value={column.field as string}>{column.name} ↑</option>
+                <option value={`-${column.field as string}`}>
+                  {column.name} ↓
+                </option>
+              </React.Fragment>
+            ))}
+          </FormControl>
+        )}
 
-          {slot && <>{slot}</>}
-        </div>
+        <Dropdown className="max-md:hidden">
+          <DropdownTrigger variant="outline" className="border-border">
+            Columns
+          </DropdownTrigger>
+          <DropdownContent className="right-0 left-auto min-w-44">
+            {columns?.map((column) => (
+              <label
+                key={column.name}
+                className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm"
+              >
+                <input
+                  className="accent-accent size-4 cursor-pointer"
+                  type="checkbox"
+                  checked={selected.includes(column.name)}
+                  onChange={() => toggler(column)}
+                />
+                {column.name}
+              </label>
+            ))}
+          </DropdownContent>
+        </Dropdown>
+
+        {slot && <div className="max-md:w-full">{slot}</div>}
       </div>
-      <div className="overflow-x-auto rounded-md border px-4">
-        <Table className="w-full">
-          <TableHeader>
+
+      <div className="border-t md:rounded-md md:border md:px-4">
+        {/* The roles keep it a table for screen readers when rows are cards. */}
+        <Table role="table">
+          <TableHeader className="max-md:hidden">
             <TableRow>
               {processedColumns?.map((head, index) => (
                 <TableHead
                   key={`header-${head.field as string}-${index}`}
+                  className={cn(head.name === "Actions" && "text-end")}
                   style={head.style}
+                  aria-sort={
+                    currentSort === head.field
+                      ? "ascending"
+                      : currentSort === `-${head.field as string}`
+                        ? "descending"
+                        : undefined
+                  }
                 >
                   {head.isSortable && isViewSort ? (
                     <button
-                      className="flex items-center gap-2"
+                      className="flex h-10 cursor-pointer items-center gap-2"
                       onClick={() => handleSortClick(head.field as string)}
                       type="button"
                       disabled={status === "loading"}
                     >
-                      <div>
-                        {head.head ? head.head({ head: head }) : head.name}
-                      </div>
-                      {status !== "loading" &&
-                        getSortIcon(head.field as string, currentSort)}
+                      {head.head ? head.head({ head: head }) : head.name}
+                      {getSortIcon(head.field as string, currentSort)}
                     </button>
                   ) : (
                     <>{head.head ? head.head({ head: head }) : head.name}</>
@@ -501,58 +529,72 @@ const DataTable = <T extends Record<string, unknown>>({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody role="rowgroup">
             {status === "loading" ? (
-              // Loading skeleton
               <SkeletonTableRows
                 rows={currentLimit}
                 cells={processedColumns?.length || 1}
               />
-            ) : status === "error" ? (
-              // Error state
-              <TableRow>
+            ) : status === "error" || paginatedData.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={processedColumns.length}
-                  className="text-destructive py-8 text-center"
+                  className="text-muted-foreground py-10 text-center whitespace-normal"
                 >
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <span>Failed to load data</span>
-                    <button
-                      onClick={() => window.location.reload()}
-                      className="text-primary hover:underline"
-                    >
-                      Try again
-                    </button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : paginatedData.length === 0 ? (
-              // Empty state
-              <TableRow>
-                <TableCell
-                  colSpan={processedColumns.length}
-                  className="text-muted-foreground py-8 text-center"
-                >
-                  No data available
+                  {status === "error" ? (
+                    <div role="alert" className="space-y-4">
+                      <p>This list could not be loaded.</p>
+                      <Button
+                        variant="outline"
+                        onClick={() => window.location.reload()}
+                      >
+                        Try again
+                      </Button>
+                    </div>
+                  ) : currentSearch ? (
+                    `Nothing found for “${currentSearch}”.`
+                  ) : (
+                    "Nothing here yet."
+                  )}
                 </TableCell>
               </TableRow>
             ) : (
-              // Normal data
               paginatedData.map((row, rowIndex) => (
-                <TableRow key={`row-${rowIndex}`}>
-                  {processedColumns.map((head, cellIndex) => (
-                    <TableCell
-                      key={`cell-${rowIndex}-${cellIndex}`}
-                      style={head.style}
-                    >
-                      <CellContent
-                        index={rowIndex}
-                        row={row}
-                        cell={getFieldValue(row, head.field)}
-                        formatter={head.cell}
-                      />
-                    </TableCell>
-                  ))}
+                <TableRow
+                  key={`row-${rowIndex}`}
+                  role="row"
+                  className={cn(ROW, "max-md:hover:bg-transparent")}
+                >
+                  {processedColumns.map((head, cellIndex) => {
+                    const isMain = head.name === mainField;
+                    const isActions = head.name === "Actions";
+
+                    return (
+                      <TableCell
+                        key={`cell-${rowIndex}-${cellIndex}`}
+                        role="cell"
+                        className={cn(
+                          CELL,
+                          isMain && "max-md:order-first max-md:col-span-2",
+                          isActions && "max-md:order-last max-md:self-end",
+                          isActions && !isActionsBeside && "max-md:col-span-2",
+                          head.onPhone === false && "max-md:hidden",
+                        )}
+                      >
+                        {!isMain && !isActions && (
+                          <span className="text-muted-foreground mb-1 block text-xs md:hidden">
+                            {head.name}
+                          </span>
+                        )}
+                        <CellContent
+                          index={rowIndex}
+                          row={row}
+                          cell={getFieldValue(row, head.field)}
+                          formatter={head.cell}
+                        />
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               ))
             )}

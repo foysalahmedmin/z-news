@@ -3,6 +3,7 @@
 import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { FormControl } from "@/components/ui/FormControl";
 import useAlert from "@/hooks/ui/useAlert";
 import { deleteFile, fetchFiles } from "@/services/file.service";
 import type { TFile } from "@/types/file.type";
@@ -16,17 +17,12 @@ import { toast } from "react-toastify";
 import FilesDataTableSection from "./_components/FilesDataTableSection";
 import FilesStatisticsSection from "./_components/FilesStatisticsSection";
 
-// Ported from apps/adminpanel's src/pages/(common)/FilesPage/index.tsx.
-// react-router's useNavigate -> next/navigation's useRouter, and
-// useMenu().activeBreadcrumbs -> dropped (PageHeader derives breadcrumbs
-// itself from the current pathname via useAdminMenu(), see the
-// EventsPage port for the same pattern).
 const FilesPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
   const router = useRouter();
 
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("-created_at");
@@ -89,7 +85,7 @@ const FilesPage = () => {
   });
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Files"
         slot={
@@ -101,16 +97,17 @@ const FilesPage = () => {
       <FilesStatisticsSection meta={data?.meta} />
       <Card>
         <CardContent>
-          <div className="mb-4 flex gap-4">
-            <select
+          <div className="mb-4 grid grid-cols-2 gap-2 md:max-w-md">
+            <FormControl
+              as="select"
+              aria-label="Type"
               value={typeFilter}
               onChange={(e) => {
                 setTypeFilter(e.target.value);
-                setPage(0);
+                setPage(1);
               }}
-              className="rounded-md border px-3 py-2 text-sm"
             >
-              <option value="all">All Types</option>
+              <option value="all">All types</option>
               <option value="image">Images</option>
               <option value="video">Videos</option>
               <option value="audio">Audio</option>
@@ -118,20 +115,21 @@ const FilesPage = () => {
               <option value="doc">Documents</option>
               <option value="txt">Text</option>
               <option value="file">Other Files</option>
-            </select>
-            <select
+            </FormControl>
+            <FormControl
+              as="select"
+              aria-label="Status"
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
-                setPage(0);
+                setPage(1);
               }}
-              className="rounded-md border px-3 py-2 text-sm"
             >
-              <option value="all">All Status</option>
+              <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
               <option value="archived">Archived</option>
-            </select>
+            </FormControl>
           </div>
           <FilesDataTableSection
             data={data?.data || []}
@@ -153,7 +151,7 @@ const FilesPage = () => {
           />
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 };
 
