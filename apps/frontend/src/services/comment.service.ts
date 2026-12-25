@@ -1,190 +1,76 @@
-import { ENV } from "@/config";
-import { getAuthHeaders } from "@/lib/api";
+import api from "@/lib/api";
 import { TCommentResponse, TCommentsResponse } from "@/types/comment.type";
 import { TReactionType } from "@/types/reaction.type";
 
-export const fetchComments = async (
-  query?: Record<string, any>,
-): Promise<TCommentsResponse> => {
-  const queryString = query
-    ? `?${new URLSearchParams(query as Record<string, string>).toString()}`
-    : "";
+// Guests are recognised by the API's guest cookie, so every call sends cookies.
+const WITH_COOKIES = { credentials: "include" } as const;
 
-  const url = `${ENV.api_url}/api/comment/public${queryString}`;
-
-  const response = await fetch(url, {
-    method: "GET",
-    cache: "no-cache",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-
-  if (!response.ok) {
-    return {
-      data: [],
-      message: "Failed to fetch comments",
-      success: false,
-    };
-  }
-
-  return response.json() as Promise<TCommentsResponse>;
-};
-
-export const createComment = async (payload: any) => {
-  const url = `${ENV.api_url}/api/comment`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    credentials: "include",
-    body: JSON.stringify(payload),
-  });
-  return response.json() as Promise<TCommentResponse>;
-};
-
-export const updateComment = async (_id: string, payload: any) => {
-  const url = `${ENV.api_url}/api/comment/${_id}/self`;
-  const response = await fetch(url, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    credentials: "include",
-    body: JSON.stringify(payload),
-  });
-  return response.json() as Promise<TCommentResponse>;
-};
-
-export const deleteComment = async (_id: string) => {
-  const url = `${ENV.api_url}/api/comment/${_id}/self`;
-  const response = await fetch(url, {
-    method: "DELETE",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-  return response.json() as Promise<TCommentResponse>;
-};
+type TCommentPayload = { name: string; email: string; content: string };
 
 export const fetchThreadedComments = async (
   newsId: string,
 ): Promise<TCommentsResponse> => {
-  const url = `${ENV.api_url}/api/comment-enhanced/news/${newsId}/threaded`;
-
-  const response = await fetch(url, {
-    method: "GET",
-    cache: "no-cache",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-
-  if (!response.ok) {
-    return {
-      data: [],
-      message: "Failed to fetch threaded comments",
-      success: false,
-    };
-  }
-
-  return response.json() as Promise<TCommentsResponse>;
+  const response = await api.get(
+    `/api/comment-enhanced/news/${newsId}/threaded`,
+    WITH_COOKIES,
+  );
+  return response.data as TCommentsResponse;
 };
 
-export const fetchCommentReplies = async (
+export const createComment = async (
+  payload: TCommentPayload & { news: string },
+): Promise<TCommentResponse> => {
+  const response = await api.post("/api/comment", payload, WITH_COOKIES);
+  return response.data as TCommentResponse;
+};
+
+export const updateComment = async (
+  _id: string,
+  payload: Partial<TCommentPayload>,
+): Promise<TCommentResponse> => {
+  const response = await api.patch(
+    `/api/comment/${_id}/self`,
+    payload,
+    WITH_COOKIES,
+  );
+  return response.data as TCommentResponse;
+};
+
+export const deleteComment = async (_id: string): Promise<TCommentResponse> => {
+  const response = await api.delete(`/api/comment/${_id}/self`, WITH_COOKIES);
+  return response.data as TCommentResponse;
+};
+
+// The calls below need a signed-in reader.
+
+export const createCommentReply = async (
   commentId: string,
-): Promise<TCommentsResponse> => {
-  const url = `${ENV.api_url}/api/comment-enhanced/${commentId}/replies`;
-
-  const response = await fetch(url, {
-    method: "GET",
-    cache: "no-cache",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-
-  if (!response.ok) {
-    return {
-      data: [],
-      message: "Failed to fetch comment replies",
-      success: false,
-    };
-  }
-
-  return response.json() as Promise<TCommentsResponse>;
-};
-
-export const createCommentReply = async (commentId: string, payload: any) => {
-  const url = `${ENV.api_url}/api/comment-enhanced/${commentId}/reply`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    credentials: "include",
-    body: JSON.stringify(payload),
-  });
-  return response.json() as Promise<TCommentResponse>;
+  payload: TCommentPayload,
+): Promise<TCommentResponse> => {
+  const response = await api.post(
+    `/api/comment-enhanced/${commentId}/reply`,
+    payload,
+  );
+  return response.data as TCommentResponse;
 };
 
 export const addCommentReaction = async (
   commentId: string,
   type: TReactionType,
-) => {
-  const url = `${ENV.api_url}/api/comment-enhanced/${commentId}/reaction`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    credentials: "include",
-    body: JSON.stringify({ type }),
-  });
-  return response.json() as Promise<TCommentResponse>;
+): Promise<TCommentResponse> => {
+  const response = await api.post(
+    `/api/comment-enhanced/${commentId}/reaction`,
+    { type },
+  );
+  return response.data as TCommentResponse;
 };
 
-export const removeCommentReaction = async (commentId: string) => {
-  const url = `${ENV.api_url}/api/comment-enhanced/${commentId}/reaction`;
-  const response = await fetch(url, {
-    method: "DELETE",
-    credentials: "include",
-    headers: getAuthHeaders(),
+export const flagComment = async (
+  commentId: string,
+  reason: string,
+): Promise<TCommentResponse> => {
+  const response = await api.post(`/api/comment-enhanced/${commentId}/flag`, {
+    reason,
   });
-  return response.json() as Promise<TCommentResponse>;
-};
-
-export const pinComment = async (commentId: string) => {
-  const url = `${ENV.api_url}/api/comment-enhanced/${commentId}/pin`;
-  const response = await fetch(url, {
-    method: "PATCH",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-  return response.json() as Promise<TCommentResponse>;
-};
-
-export const unpinComment = async (commentId: string) => {
-  const url = `${ENV.api_url}/api/comment-enhanced/${commentId}/unpin`;
-  const response = await fetch(url, {
-    method: "PATCH",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-  return response.json() as Promise<TCommentResponse>;
-};
-
-export const flagComment = async (commentId: string, reason: string) => {
-  const url = `${ENV.api_url}/api/comment-enhanced/${commentId}/flag`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    credentials: "include",
-    body: JSON.stringify({ reason }),
-  });
-  return response.json() as Promise<TCommentResponse>;
+  return response.data as TCommentResponse;
 };
