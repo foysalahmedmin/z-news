@@ -1,6 +1,7 @@
 "use client";
 
 import PageHeader from "@/components/partials/admin/PageHeader";
+import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import {
   Tabs,
@@ -25,22 +26,12 @@ import type { AxiosError } from "axios";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
+import CategoriesDataTableSection from "../_components/CategoriesDataTableSection";
 import CategoryAddModal from "../_components/CategoryAddModal";
 import CategoryEditModal from "../_components/CategoryEditModal";
-import CategoryDataTableSection from "./_components/CategoryDataTableSection";
 import CategoryInfoSection from "./_components/CategoryInfoSection";
 import CategoryOverviewSection from "./_components/CategoryOverviewSection";
 
-// Ported from apps/adminpanel's
-// src/pages/(common)/CategoriesDetailsPage/index.tsx.
-//
-// The original read `state.breadcrumbs` off react-router's `useLocation()`,
-// handed off by the list page's row `<Link state={...}>` — Next.js has no
-// `location.state` equivalent for App Router navigation. It's dropped
-// rather than replaced: `state.category` (the other half of that handoff)
-// was already unused here, since the page always re-fetches the full
-// category by id via `useQuery(["category", id])` below, and PageHeader
-// now derives its own breadcrumbs from `usePathname()`.
 const CategoriesDetailsPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
@@ -117,11 +108,17 @@ const CategoriesDetailsPage = () => {
   };
 
   return (
-    <main className="space-y-6">
-      <PageHeader name="Category Details" />
+    <div className="space-y-6">
+      <PageHeader
+        name="Category"
+        breadcrumbs={[
+          { index: 0, name: "Categories", path: "/admin/categories" },
+          { index: 1, name: data?.data?.name || "" },
+        ]}
+      />
 
       <Card>
-        <CardContent className="py-6">
+        <CardContent>
           <CategoryInfoSection category={data?.data} />
         </CardContent>
       </Card>
@@ -129,8 +126,8 @@ const CategoriesDetailsPage = () => {
       <Card>
         <Tabs value={"overview"}>
           <CardHeader className="pb-0">
-            <TabsList className="justify-start">
-              <TabsTrigger value="overview">Description</TabsTrigger>
+            <TabsList>
+              <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="subcategories">Subcategories</TabsTrigger>
             </TabsList>
           </CardHeader>
@@ -140,11 +137,15 @@ const CategoriesDetailsPage = () => {
                 <CategoryOverviewSection category={data?.data || {}} />
               </TabsItem>
               <TabsItem value="subcategories">
-                <CategoryDataTableSection
+                <CategoriesDataTableSection
                   data={data?.data?.children || []}
                   isLoading={isLoading}
                   isError={isError}
-                  onAdd={onOpenAddModal}
+                  slot={
+                    <Button variant="outline" onClick={onOpenAddModal}>
+                      Add subcategory
+                    </Button>
+                  }
                   onEdit={onOpenEditModal}
                   onDelete={onDelete}
                   onToggleFeatured={onToggleFeatured}
@@ -170,7 +171,7 @@ const CategoriesDetailsPage = () => {
         setIsOpen={setIsEditAddModalOpen}
         mutationKey={["category", data?.data?._id || ""]}
       />
-    </main>
+    </div>
   );
 };
 

@@ -1,27 +1,20 @@
 "use client";
 
+import Loader from "@/components/partials/admin/Loader";
 import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
-import { Tabs, TabsContent, TabsItem, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { Card, CardContent } from "@/components/ui/Card";
 import useAlert from "@/hooks/ui/useAlert";
 import { deleteFile, fetchFile } from "@/services/file.service";
 import type { ErrorResponse } from "@/types/response.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
-import { ArrowLeft, Edit, Trash } from "lucide-react";
+import { Edit, Trash } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import FileInfoSection from "./_components/FileInfoSection";
 import FileOverviewSection from "./_components/FileOverviewSection";
 
-// Ported from apps/adminpanel's src/pages/(common)/FilesViewPage/index.tsx.
-// react-router's useNavigate/useParams -> next/navigation's
-// useRouter/useParams. The original read `breadcrumbs` off react-router's
-// location `state`, populated by the Link in FilesDataTableSection;
-// next/link has no equivalent state payload, so the breadcrumb trail is
-// built locally instead (the "Files" -> :id path isn't in the static
-// admin-menu-items.ts map either, since it's parameterized).
 const FilesViewPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
@@ -68,32 +61,18 @@ const FilesViewPage = () => {
     }
   };
 
-  if (isLoading) {
-    return (
-      <main className="space-y-6">
-        <PageHeader name="Loading..." />
-        <Card>
-          <CardContent>
-            <p>Loading file...</p>
-          </CardContent>
-        </Card>
-      </main>
-    );
-  }
+  if (isLoading) return <Loader />;
 
   if (isError || !data?.data) {
     return (
-      <main className="space-y-6">
-        <PageHeader name="File Not Found" />
-        <Card>
-          <CardContent>
-            <p>File not found</p>
-            <Button onClick={() => router.push("/admin/files")} className="mt-4">
-              Back to Files
-            </Button>
-          </CardContent>
-        </Card>
-      </main>
+      <div role="alert" className="space-y-4 py-16 text-center">
+        <p className="text-muted-foreground">
+          This file could not be opened. It may have been deleted.
+        </p>
+        <Button variant="outline" onClick={() => router.push("/admin/files")}>
+          All files
+        </Button>
+      </div>
     );
   }
 
@@ -101,77 +80,42 @@ const FilesViewPage = () => {
 
   const breadcrumbs = [
     { index: 0, name: "Files", path: "/admin/files" },
-    { index: 1, name: file.name || "File Details" },
+    { index: 1, name: file.name || "File" },
   ];
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         breadcrumbs={breadcrumbs}
-        name="File Details"
+        name="File"
         slot={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => router.back()}>
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-            <Button variant="outline" onClick={onEdit}>
-              <Edit className="h-4 w-4" />
-              Edit
-            </Button>
-            <Button
-              variant="outline"
-              onClick={onDelete}
-              className="danger"
-            >
-              <Trash className="h-4 w-4" />
+          <>
+            <Button variant="outline" onClick={onDelete} className="danger">
+              <Trash className="size-4" />
               Delete
             </Button>
-          </div>
+            <Button onClick={onEdit}>
+              <Edit className="size-4" />
+              Edit
+            </Button>
+          </>
         }
       />
 
       <Card>
-        <CardContent className="py-6">
+        <CardContent className="space-y-6">
           <FileInfoSection file={file} />
+          <FileOverviewSection file={file} />
+          {file.metadata?.file_type === "image" && file.url && (
+            <img
+              src={file.url}
+              alt={file.caption || file.name}
+              className="bg-muted mx-auto max-h-[70dvh] rounded-md object-contain"
+            />
+          )}
         </CardContent>
       </Card>
-
-      <Card>
-        <Tabs value={"overview"}>
-          <CardHeader className="pb-0">
-            <TabsList className="justify-start">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-            </TabsList>
-          </CardHeader>
-          <CardContent>
-            <TabsContent>
-              <TabsItem value="overview">
-                <FileOverviewSection file={file} />
-              </TabsItem>
-            </TabsContent>
-          </CardContent>
-        </Tabs>
-      </Card>
-
-      {/* File Preview Section */}
-      {file.metadata?.file_type === "image" && file.url && (
-        <Card>
-          <CardHeader>
-            <h3 className="text-lg font-semibold">Preview</h3>
-          </CardHeader>
-          <CardContent>
-            <div className="bg-muted relative aspect-video overflow-hidden rounded-lg">
-              <img
-                src={file.url}
-                alt={file.name}
-                className="h-full w-full object-contain"
-              />
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </main>
+    </div>
   );
 };
 
