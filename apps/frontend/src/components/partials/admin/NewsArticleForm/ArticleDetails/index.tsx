@@ -4,149 +4,126 @@ import type React from "react";
 import { useFormContext } from "react-hook-form";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { FormControl, FormControlLabel } from "@/components/ui/FormControl";
-import { cn } from "@/lib/utils";
+import {
+  FormControl,
+  FormControlError,
+  FormControlLabel,
+} from "@/components/ui/FormControl";
 import type { NewsFormData } from "../schema";
 import FileFieldSelector from "./FileFieldSelector";
 
-// Ported from apps/adminpanel's
-// news-articles-mutation-page/ArticleDetails/index.tsx. Compound
-// `Card.Header`/`Card.Title`/`Card.Content`/`FormControl.Label` -> flat
-// imports.
+const generateSlug = (title: string): string =>
+  title.trim() &&
+  `${title.trim().toLowerCase()}-${Date.now().toString(36)}`
+    .replace(/[?#&=/\\%]/g, "")
+    .replace(/\s+/g, "-");
+
 const ArticleDetails = () => {
   const {
+    register,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, defaultValues },
   } = useFormContext<NewsFormData>();
 
-  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const title = e.target.value;
-    setValue("title", title, { shouldDirty: true });
-    setValue("slug", generateSlug(title));
-  };
-
-  const generateSlug = (title: string): string => {
-    if (!title) return "";
-    const base = `${title
-      .trim()
-      .toLowerCase()
-      .replace(/[?#&=/\\%]/g, "")}-${Date.now().toString(36)}`;
-    return base
-      .toString()
-      .trim()
-      .replace(/\s+/g, "-")
-      .replace(/[?#&=/\\%]/g, "");
-  };
+  // A saved article keeps its address when the title changes: links to it
+  // are already out there.
+  const isSaved = !!defaultValues?.slug;
 
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle>Article Details</CardTitle>
+        <CardTitle>Article details</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-4 self-stretch">
-            <div>
-              <FormControlLabel htmlFor="sub_title">
-                Sub Head
-              </FormControlLabel>
-              <FormControl
-                id="sub_title"
-                placeholder="Enter head title"
-                value={watch("sub_title")}
-                onChange={(e) => setValue("sub_title", e.target.value)}
-              />
-            </div>
-
-            <div>
-              <FormControlLabel htmlFor="title">Title *</FormControlLabel>
-              <FormControl
-                id="title"
-                placeholder="Enter title"
-                value={watch("title")}
-                onChange={handleTitleChange}
-                className={cn(errors.title && "border-destructive")}
-              />
-              {errors.title && (
-                <p className="text-destructive mt-1 text-sm">
-                  {errors.title.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <FormControlLabel htmlFor="slug">Slug *</FormControlLabel>
-              <FormControl
-                id="slug"
-                placeholder="Enter slug"
-                value={watch("slug")}
-                onChange={(e) => setValue("slug", e.target.value)}
-                className={cn(errors.slug && "border-destructive")}
-              />
-              {errors.slug && (
-                <p className="text-destructive mt-1 text-sm">
-                  {errors.slug.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <FormControlLabel htmlFor="description">
-                Description
-              </FormControlLabel>
-              <FormControl
-                as="textarea"
-                className="h-20 py-2"
-                placeholder="Enter description"
-                id="description"
-                value={watch("description")}
-                onChange={(e) => setValue("description", e.target.value)}
-              />
-            </div>
-
-            <div className="!mb-0">
-              <FormControlLabel htmlFor="writer">Writer</FormControlLabel>
-              <FormControl
-                placeholder="Enter writer"
-                id="writer"
-                value={watch("writer")}
-                onChange={(e) => setValue("writer", e.target.value)}
-              />
-            </div>
+      <CardContent className="grid gap-4 md:grid-cols-2 md:gap-6">
+        <div className="min-w-0 space-y-4">
+          <div>
+            <FormControlLabel htmlFor="sub_title">Sub head</FormControlLabel>
+            <FormControl
+              id="sub_title"
+              placeholder="Short line above the title"
+              {...register("sub_title")}
+            />
           </div>
-          <div className="flex flex-col space-y-4 self-stretch">
-            <div className="h-full flex-1">
-              <FileFieldSelector
-                value={watch("thumbnail")}
-                onChange={(value) =>
-                  setValue("thumbnail", value as string | null)
-                }
-                label="Thumbnail"
-                type="image"
-                className="h-full"
-              />
-            </div>
-            <div className="h-full flex-1">
-              <FileFieldSelector
-                value={watch("video")}
-                onChange={(value) => setValue("video", value as string | null)}
-                label="Video"
-                type="video"
-                className="h-full"
-              />
-            </div>
-            <div>
-              <FormControlLabel htmlFor="youtube">
-                Youtube Video URL
-              </FormControlLabel>
-              <FormControl
-                id="youtube"
-                placeholder="Enter youtube video URL"
-                value={watch("youtube")}
-                onChange={(e) => setValue("youtube", e.target.value)}
-              />
-            </div>
+
+          <div>
+            <FormControlLabel htmlFor="title">Title *</FormControlLabel>
+            <FormControl
+              id="title"
+              aria-invalid={!!errors.title}
+              {...register("title", {
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                  if (!isSaved) setValue("slug", generateSlug(e.target.value));
+                },
+              })}
+            />
+            {errors.title && (
+              <FormControlError>{errors.title.message}</FormControlError>
+            )}
+          </div>
+
+          <div>
+            <FormControlLabel htmlFor="slug">Slug *</FormControlLabel>
+            <FormControl
+              id="slug"
+              aria-invalid={!!errors.slug}
+              {...register("slug")}
+            />
+            {errors.slug && (
+              <FormControlError>{errors.slug.message}</FormControlError>
+            )}
+          </div>
+
+          <div>
+            <FormControlLabel htmlFor="description">
+              Description
+            </FormControlLabel>
+            <FormControl
+              as="textarea"
+              id="description"
+              className="h-28 py-2 md:h-24"
+              aria-invalid={!!errors.description}
+              {...register("description")}
+            />
+            {errors.description && (
+              <FormControlError>{errors.description.message}</FormControlError>
+            )}
+          </div>
+        </div>
+
+        <div className="min-w-0 space-y-4">
+          <FileFieldSelector
+            label="Thumbnail"
+            type="image"
+            value={watch("thumbnail")}
+            onChange={(value) =>
+              setValue("thumbnail", value, { shouldDirty: true })
+            }
+          />
+          <FileFieldSelector
+            label="Video"
+            type="video"
+            value={watch("video")}
+            onChange={(value) =>
+              setValue("video", value, { shouldDirty: true })
+            }
+          />
+          <div>
+            <FormControlLabel htmlFor="youtube">YouTube link</FormControlLabel>
+            <FormControl
+              id="youtube"
+              inputMode="url"
+              placeholder="https://www.youtube.com/watch?v=…"
+              {...register("youtube")}
+            />
+          </div>
+          <div>
+            <FormControlLabel htmlFor="writer">Writer</FormControlLabel>
+            <FormControl
+              id="writer"
+              placeholder="Name shown as the byline"
+              {...register("writer")}
+            />
           </div>
         </div>
       </CardContent>

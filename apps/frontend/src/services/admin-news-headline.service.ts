@@ -128,7 +128,7 @@ export async function updateNewsHeadline(
     news?: string;
     status?: TStatus;
     published_at?: string | Date;
-    expired_at?: string | Date;
+    expired_at?: string | Date | null;
   },
 ): Promise<TNewsHeadlineResponse> {
   const response = await api.patch(`/api/news-Headline/${id}`, payload);

@@ -123,7 +123,7 @@ export async function updateNewsBreak(
     news?: string;
     status?: TStatus;
     published_at?: string | Date;
-    expired_at?: string | Date;
+    expired_at?: string | Date | null;
   },
 ): Promise<TNewsBreakResponse> {
   const response = await api.patch(`/api/news-break/${id}`, payload);

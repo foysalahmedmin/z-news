@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -31,6 +32,7 @@ import type {
   TStatus,
   TUpdateNewsPayload,
 } from "@/types/admin-news.type";
+import type { ErrorResponse } from "@/types/response.type";
 
 import ArticleDetails from "./ArticleDetails";
 import CategoriesAndTags from "./CategoriesAndTags";
@@ -40,14 +42,6 @@ import PublishSettings from "./PublishSettings";
 import { newsSchema, type NewsFormData } from "./schema";
 import TemplateSelector from "./TemplateSelector";
 
-// Ported from apps/adminpanel's NewsArticlesAddPage/index.tsx and
-// NewsArticlesEditPage/index.tsx. Both source pages defined the exact same
-// zod schema and rendered the same 5 subsections (TemplateSelector is
-// Add-only) inside their own `<form>` -- the only real differences were the
-// mutation (create vs. update+headline/break sync), the default values, and
-// the submit copy. That's consolidated here as a single `mode` prop so
-// apps/frontend's add/page.tsx and edit/[id]/page.tsx can both render this
-// one component instead of duplicating ~250 lines of form wiring.
 type NewsHeadlineBreakFields = {
   is_news_headline?: boolean;
   is_news_break?: boolean;
@@ -73,7 +67,11 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
   const queryClient = useQueryClient();
 
   // Fetch existing news data (edit mode only)
-  const { data: newsData, isLoading } = useQuery({
+  const {
+    data: newsData,
+    isLoading,
+    isError,
+  } = useQuery({
     queryKey: ["news", newsId],
     queryFn: () => fetchNews(newsId!),
     enabled: isEdit && !!newsId,
@@ -170,8 +168,7 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
       is_news_headline: !!data?.news_headline,
       is_news_break: !!data?.news_break,
       headline_status: data?.news_headline?.status as
-        | NewsFormData["headline_status"]
-        | undefined,
+        NewsFormData["headline_status"] | undefined,
       headline_published_at: data?.news_headline?.published_at
         ? new Date(data?.news_headline.published_at)
         : undefined,
@@ -179,8 +176,7 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
         ? new Date(data?.news_headline.expired_at)
         : undefined,
       break_status: data?.news_break?.status as
-        | NewsFormData["break_status"]
-        | undefined,
+        NewsFormData["break_status"] | undefined,
       break_published_at: data?.news_break?.published_at
         ? new Date(data?.news_break.published_at)
         : undefined,
@@ -241,8 +237,10 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
           : `/admin/news-articles`,
       );
     },
-    onError: () => {
-      toast.error("Failed to create news article");
+    onError: (error: AxiosError<ErrorResponse>) => {
+      toast.error(
+        error.response?.data?.message || "Failed to create news article",
+      );
     },
   });
 
@@ -269,7 +267,10 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
 
         if (existingHeadline?._id) {
           try {
-            await updateNewsHeadline(existingHeadline._id, headlinePayload);
+            await updateNewsHeadline(existingHeadline._id, {
+              ...headlinePayload,
+              expired_at: headlinePayload.expired_at ?? null,
+            });
           } catch {
             toast.error("News updated but failed to update headline");
           }
@@ -302,7 +303,10 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
 
         if (existingBreak?._id) {
           try {
-            await updateNewsBreak(existingBreak._id, breakPayload);
+            await updateNewsBreak(existingBreak._id, {
+              ...breakPayload,
+              expired_at: breakPayload.expired_at ?? null,
+            });
           } catch {
             toast.error("News updated but failed to update break");
           }
@@ -334,8 +338,10 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
       invalidateNewsLists();
       router.push(`/admin/news-articles/${newsId}`);
     },
-    onError: () => {
-      toast.error("Failed to update news article");
+    onError: (error: AxiosError<ErrorResponse>) => {
+      toast.error(
+        error.response?.data?.message || "Failed to update news article",
+      );
     },
   });
 
@@ -365,9 +371,19 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
     };
 
     if (isEdit) {
-      updateNewsMutation.mutate({ ...newsPayload, ...headlineBreakFields });
+      updateNewsMutation.mutate({
+        ...newsPayload,
+        // Null empties a field, undefined leaves it as it was.
+        event: newsPayload.event || null,
+        expired_at: newsPayload.expired_at ?? null,
+        ...headlineBreakFields,
+      });
     } else {
-      createNewsMutation.mutate({ ...newsPayload, ...headlineBreakFields });
+      // The API takes no empty ids: a field without a value is left out.
+      const filled = Object.fromEntries(
+        Object.entries(newsPayload).filter(([, v]) => v !== null && v !== ""),
+      ) as typeof newsPayload;
+      createNewsMutation.mutate({ ...filled, ...headlineBreakFields });
     }
   };
 
@@ -375,53 +391,68 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
     return <Loader />;
   }
 
-  const isPending = isEdit
-    ? updateNewsMutation.isPending
-    : createNewsMutation.isPending;
+  // An empty form here would overwrite the article with nothing.
+  if (isEdit && isError) {
+    return (
+      <div role="alert" className="space-y-4 py-16 text-center">
+        <p className="text-muted-foreground">
+          This article could not be loaded.
+        </p>
+        <Button variant="outline" onClick={() => window.location.reload()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
+
+  const isPending =
+    createNewsMutation.isPending || updateNewsMutation.isPending;
 
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
-        <div className="grid gap-6">
+    <div className="space-y-6">
+      <FormProvider {...methods}>
+        <form
+          onSubmit={methods.handleSubmit(onSubmit, () =>
+            toast.error("Some fields need your attention"),
+          )}
+          className="space-y-6"
+        >
           {!isEdit && <TemplateSelector />}
           <ArticleDetails />
           <ContentEditor />
           <CategoriesAndTags />
           <PublishSettings />
-          {/* A Poll references its article via `news` on the Poll document,
-          so it needs the article to already have an id -- edit mode only. */}
-          {isEdit && newsId && <PollSelector newsId={newsId} />}
-        </div>
 
-        <hr />
+          {/* Always in reach: the form is several screens long on a phone. */}
+          <div className="bg-background sticky bottom-0 z-20 -mx-2 flex justify-end gap-3 border-t px-2 py-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 max-md:flex-1"
+              onClick={() => router.back()}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="h-11 max-md:flex-1"
+              isLoading={isPending}
+              disabled={isPending}
+            >
+              {isPending
+                ? "Saving…"
+                : isEdit
+                  ? "Save changes"
+                  : "Create article"}
+            </Button>
+          </div>
+        </form>
+      </FormProvider>
 
-        {/* Action Buttons */}
-        <div className="flex justify-end gap-4">
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            onClick={() => router.back()}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            size="lg"
-            isLoading={isPending}
-            disabled={isPending}
-          >
-            {isEdit
-              ? isPending
-                ? "Updating..."
-                : "Update Article"
-              : isPending
-                ? "Creating..."
-                : "Create Article"}
-          </Button>
-        </div>
-      </form>
-    </FormProvider>
+      {/* A form of its own: inside the one above, saving the poll would save
+          the article too. It needs the article's id, so only when editing. */}
+      {isEdit && newsId && <PollSelector newsId={newsId} />}
+    </div>
   );
 };
 

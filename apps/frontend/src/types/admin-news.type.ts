@@ -207,7 +207,7 @@ export type TUpdateNewsPayload = {
   video?: string | null; // File ObjectId
   youtube?: string;
   tags?: string[];
-  event?: string;
+  event?: string | null;
   category?: string;
   categories?: string[];
   writer?: string;
@@ -215,7 +215,7 @@ export type TUpdateNewsPayload = {
   status?: TStatus;
   is_featured?: boolean;
   published_at?: string | Date;
-  expired_at?: string | Date;
+  expired_at?: string | Date | null;
 };
 
 export type TBulkUpdatePayload = {

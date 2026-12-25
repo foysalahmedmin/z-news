@@ -11,7 +11,11 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormControl, FormControlLabel } from "@/components/ui/FormControl";
-import { createPoll, fetchPollsByNews, updatePoll } from "@/services/poll.service";
+import {
+  createPoll,
+  fetchPollsByNews,
+  updatePoll,
+} from "@/services/poll.service";
 import type { TPoll } from "@/types/poll.type";
 
 // A Poll references its article via `news` on the Poll document (the

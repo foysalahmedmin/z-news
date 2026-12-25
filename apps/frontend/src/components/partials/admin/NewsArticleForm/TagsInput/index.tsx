@@ -1,17 +1,15 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import type React from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useFormContext } from "react-hook-form";
 
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormControl, FormControlLabel } from "@/components/ui/FormControl";
+import RemovableTag from "../RemovableTag";
 import type { NewsFormData } from "../schema";
 
-// Ported from apps/adminpanel's
-// news-articles-mutation-page/TagsInput/index.tsx.
 type TagsInputProps = {
   name: "tags" | "seo.keywords";
   label: string;
@@ -19,58 +17,59 @@ type TagsInputProps = {
 };
 
 const TagsInput = ({ name, label, placeholder }: TagsInputProps) => {
+  const id = useId();
   const { setValue, watch } = useFormContext<NewsFormData>();
   const [inputValue, setInputValue] = useState("");
   const tags = (watch(name as "tags") as string[]) || [];
 
+  const setTags = (value: string[]) =>
+    setValue(name as "tags", value, { shouldDirty: true });
+
   const addTag = () => {
-    if (inputValue.trim() && !tags.includes(inputValue.trim())) {
-      setValue(name as "tags", [...tags, inputValue.trim()]);
-      setInputValue("");
-    }
-  };
-
-  const removeTag = (tagToRemove: string) => {
-    setValue(
-      name as "tags",
-      tags.filter((tag) => tag !== tagToRemove),
-    );
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      addTag();
-    }
+    const tag = inputValue.trim();
+    if (tag && !tags.includes(tag)) setTags([...tags, tag]);
+    setInputValue("");
   };
 
   return (
     <div>
-      <FormControlLabel>{label}</FormControlLabel>
-      <div className="mt-1 flex gap-2">
+      <FormControlLabel htmlFor={id}>{label}</FormControlLabel>
+      <div className="flex gap-2">
         <FormControl
+          id={id}
+          enterKeyHint="done"
           value={inputValue}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-            setInputValue(e.target.value)
-          }
+          onChange={(e) => setInputValue(e.target.value)}
           placeholder={placeholder}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(e: React.KeyboardEvent) => {
+            // Bangla keyboards confirm a letter with Enter, too.
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            addTag();
+          }}
         />
-        <Button type="button" onClick={addTag}>
-          <Plus className="h-4 w-4" />
+        <Button
+          type="button"
+          variant="outline"
+          className="border-border h-11 md:h-10"
+          onClick={addTag}
+        >
+          <Plus className="size-4" />
+          Add
         </Button>
       </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {tags.map((tag, index) => (
-          <Badge key={index} className="bg-muted-foreground/25 text-foreground">
-            {tag}
-            <X
-              className="ml-1 h-3 w-3 cursor-pointer"
-              onClick={() => removeTag(tag)}
-            />
-          </Badge>
-        ))}
-      </div>
+      {tags.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <RemovableTag
+              key={tag}
+              onRemove={() => setTags(tags.filter((t) => t !== tag))}
+            >
+              {tag}
+            </RemovableTag>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

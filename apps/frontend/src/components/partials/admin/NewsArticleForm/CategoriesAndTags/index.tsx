@@ -1,97 +1,95 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type React from "react";
 import { useFormContext } from "react-hook-form";
 
+import ChoiceField from "@/components/partials/admin/ChoiceField";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { FormControl, FormControlLabel } from "@/components/ui/FormControl";
-import { cn } from "@/lib/utils";
+import {
+  FormControl,
+  FormControlError,
+  FormControlLabel,
+} from "@/components/ui/FormControl";
 import { fetchCategoriesTree } from "@/services/admin-category.service";
 import { fetchEvents } from "@/services/admin-event.service";
 import type { TCategory } from "@/types/admin-category.type";
-import type { NewsFormData } from "../schema";
 import AdditionalCategoriesInput from "../AdditionalCategoriesInput";
+import type { NewsFormData } from "../schema";
 import TagsInput from "../TagsInput";
 
-// Ported from apps/adminpanel's
-// news-articles-mutation-page/CategoriesAndTags/index.tsx.
-// `category.service`/`event.service` (public in this app) ->
-// `admin-category.service`/`admin-event.service` (authenticated admin CRUD).
-const renderCategoryOptions = (
-  category?: TCategory,
-  prefix = "",
-): React.ReactNode => {
-  if (!category) return null;
-  return (
-    <>
-      <option key={category._id} value={category._id}>
-        {prefix + category.name}
-      </option>
-      {category.children?.map((child) =>
-        renderCategoryOptions(child, prefix + "-- "),
-      )}
-    </>
-  );
-};
+export type TCategoryOption = { _id: string; name: string; depth: number };
+
+const LAYOUTS = ["default", "standard", "featured", "minimal"] as const;
+
+const flatten = (categories: TCategory[] = [], depth = 0): TCategoryOption[] =>
+  categories.flatMap(({ _id, name, children }) => [
+    { _id, name, depth },
+    ...flatten(children, depth + 1),
+  ]);
 
 const CategoriesAndTags = () => {
   const {
+    register,
     setValue,
     watch,
     formState: { errors },
   } = useFormContext<NewsFormData>();
-  const layout = watch("layout");
 
-  const { data: eventData } = useQuery({
-    queryKey: ["events"],
+  const { data: events } = useQuery({
+    queryKey: ["events", "active"],
     queryFn: () =>
-      fetchEvents({ sort: "-published_at", limit: 25, status: "active" }),
+      fetchEvents({ sort: "-published_at", limit: 100, status: "active" }),
   });
 
-  const { data } = useQuery({
-    queryKey: ["categories"],
+  const { data: categories } = useQuery({
+    queryKey: ["categories", "tree", "active"],
     queryFn: () =>
-      fetchCategoriesTree({ sort: "sequence", limit: 25, status: "active" }),
+      fetchCategoriesTree({ sort: "sequence", limit: 100, status: "active" }),
   });
+  const options = flatten(categories?.data);
 
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle>Categories, Events & Tags</CardTitle>
+        <CardTitle>Categories, event and tags</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div>
-          <FormControlLabel htmlFor="category">Category *</FormControlLabel>
-          <FormControl
-            as="select"
-            id="category"
-            value={watch("category")}
-            onChange={(e) => setValue("category", e.target.value)}
-            className={cn(errors.category && "border-destructive")}
-          >
-            <option value="">Select a category</option>
-            {data?.data?.map((category) => renderCategoryOptions(category))}
-          </FormControl>
-          {errors.category && (
-            <p className="text-destructive mt-1 text-sm">
-              {errors.category.message}
-            </p>
-          )}
-        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <FormControlLabel htmlFor="category">Category *</FormControlLabel>
+            {/* The key selects the saved value once the options are here. */}
+            <FormControl
+              key={options.length}
+              as="select"
+              id="category"
+              aria-invalid={!!errors.category}
+              {...register("category")}
+            >
+              <option value="">Select a category</option>
+              {options.map(({ _id, name, depth }) => (
+                <option key={_id} value={_id}>
+                  {"– ".repeat(depth) + name}
+                </option>
+              ))}
+            </FormControl>
+            {errors.category && (
+              <FormControlError>{errors.category.message}</FormControlError>
+            )}
+          </div>
 
-        <AdditionalCategoriesInput />
+          <AdditionalCategoriesInput options={options} />
+        </div>
 
         <div>
           <FormControlLabel htmlFor="event">Event</FormControlLabel>
           <FormControl
+            key={events?.data?.length}
             as="select"
             id="event"
-            value={watch("event")}
-            onChange={(e) => setValue("event", e.target.value)}
+            {...register("event")}
           >
-            <option value="">Select a event</option>
-            {eventData?.data?.map((event) => (
+            <option value="">No event</option>
+            {events?.data?.map((event) => (
               <option key={event._id} value={event._id}>
                 {event.name}
               </option>
@@ -99,38 +97,16 @@ const CategoriesAndTags = () => {
           </FormControl>
         </div>
 
-        <TagsInput name="tags" label="Tags" placeholder="Add tag" />
+        <TagsInput name="tags" label="Tags" placeholder="Add a tag" />
 
-        <div>
-          <FormControlLabel htmlFor="layout">Layout</FormControlLabel>
-          <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
-            {["default", "standard", "featured", "minimal"].map(
-              (layoutOption) => (
-                <div
-                  key={layoutOption}
-                  className={cn(
-                    "cursor-pointer rounded-md border p-2 text-center",
-                    layout === layoutOption
-                      ? "border-primary bg-primary/10"
-                      : "border-muted",
-                  )}
-                  onClick={() =>
-                    setValue(
-                      "layout",
-                      layoutOption as
-                        | "default"
-                        | "standard"
-                        | "featured"
-                        | "minimal",
-                    )
-                  }
-                >
-                  <div className="font-medium capitalize">{layoutOption}</div>
-                </div>
-              ),
-            )}
-          </div>
-        </div>
+        <ChoiceField
+          label="Layout"
+          options={LAYOUTS}
+          value={watch("layout")}
+          onChange={(layout) =>
+            setValue("layout", layout, { shouldDirty: true })
+          }
+        />
       </CardContent>
     </Card>
   );

@@ -1,15 +1,19 @@
 import { z } from "zod";
 
-// Ported verbatim from apps/adminpanel's NewsArticlesAddPage/index.tsx and
-// NewsArticlesEditPage/index.tsx (both pages defined the exact same schema).
-// Shared here so the Add/Edit forms and every subsection reference a single
-// source of truth for `NewsFormData`.
 export const newsSchema = z.object({
   title: z.string().min(1, "Title is required"),
   sub_title: z.string().optional(),
   slug: z.string().min(1, "Slug is required"),
   description: z.string().max(3000).optional(),
-  content: z.string().min(1, "Content is required"),
+  // The editor sends "<p></p>" when it is empty.
+  content: z
+    .string()
+    .refine(
+      (html) =>
+        /<(img|video|audio|iframe|table)\b/.test(html) ||
+        !!html.replace(/<[^>]*>|&nbsp;/g, "").trim(),
+      "Content is required",
+    ),
   thumbnail: z.string().nullable().optional(),
   video: z.string().nullable().optional(),
   youtube: z.string().optional(),

@@ -15,9 +15,6 @@ const RichTextEditor = dynamic(() => import("@/components/ui/RichTextEditor"), {
   ssr: false,
 });
 
-// Ported from apps/adminpanel's
-// news-articles-mutation-page/ContentEditor/index.tsx. Wraps the
-// already-ported @/components/ui/RichTextEditor (BlockNote-based).
 const ContentEditor = () => {
   const {
     watch,
