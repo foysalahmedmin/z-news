@@ -15,6 +15,8 @@ type TPopulate = string | PopulateOptions | (string | PopulateOptions)[];
 export const create = async (
   payload: Partial<TBadge>,
 ): Promise<TBadgeDocument> => {
+  // Names are unique, and a deleted one cannot be restored: free its name.
+  await Badge.deleteOne({ name: payload.name, is_deleted: true });
   return await Badge.create(payload);
 };
 

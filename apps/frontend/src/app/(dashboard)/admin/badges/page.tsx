@@ -16,8 +16,7 @@ import type { AxiosError } from "axios";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
-import BadgeAddModal from "./_components/BadgeAddModal";
-import BadgeEditModal from "./_components/BadgeEditModal";
+import BadgeModal from "./_components/BadgeModal";
 import BadgesDataTableSection from "./_components/BadgesDataTableSection";
 
 // Modeled on the categories admin's `admin/categories/page.tsx` (page +
@@ -34,18 +33,12 @@ const BadgesPage = () => {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("");
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editing, setEditing] = useState<TBadge>();
 
-  const [selectedBadge, setSelectedBadge] = useState<TBadge>({} as TBadge);
-
-  const onOpenAddModal = () => {
-    setIsAddModalOpen(true);
-  };
-
-  const onOpenEditModal = (badge: TBadge) => {
-    setSelectedBadge(badge);
-    setIsEditModalOpen(true);
+  const openForm = (badge?: TBadge) => {
+    setEditing(badge);
+    setIsFormOpen(true);
   };
 
   const update_mutation = useMutation({
@@ -105,8 +98,8 @@ const BadgesPage = () => {
       <PageHeader
         name="Badges"
         slot={
-          <Button onClick={() => onOpenAddModal()}>
-            <Plus className="h-4 w-4" /> Add Badge
+          <Button onClick={() => openForm()}>
+            <Plus className="size-4" /> Add badge
           </Button>
         }
       />
@@ -116,7 +109,7 @@ const BadgesPage = () => {
             data={data?.data || []}
             isLoading={isLoading}
             isError={isError}
-            onEdit={onOpenEditModal}
+            onEdit={openForm}
             onDelete={onDelete}
             onToggleActive={onToggleActive}
             state={{
@@ -133,11 +126,10 @@ const BadgesPage = () => {
           />
         </CardContent>
       </Card>
-      <BadgeAddModal isOpen={isAddModalOpen} setIsOpen={setIsAddModalOpen} />
-      <BadgeEditModal
-        default={selectedBadge}
-        isOpen={isEditModalOpen}
-        setIsOpen={setIsEditModalOpen}
+      <BadgeModal
+        isOpen={isFormOpen}
+        setIsOpen={setIsFormOpen}
+        badge={editing}
       />
     </div>
   );
