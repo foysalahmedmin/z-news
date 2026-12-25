@@ -1,4 +1,9 @@
 import express from 'express';
+import AiAuditLogRoutes from '../modules/ai-audit-log/ai-audit-log.route';
+import AiCommandRoutes from '../modules/ai-command/ai-command.route';
+import AiRunRoutes from '../modules/ai-run/ai-run.route';
+import AiSettingRoutes from '../modules/ai-setting/ai-setting.route';
+import AiSourceRoutes from '../modules/ai-source/ai-source.route';
 import ArticleVersionRoutes from '../modules/article-version/article-version.route';
 import authRoutes from '../modules/auth/auth.route';
 import BadgeRoutes from '../modules/badge/badge.route';
@@ -134,6 +139,26 @@ const moduleRoutes = [
   {
     path: '/cron',
     route: SchedulerRoutes,
+  },
+  {
+    path: '/ai-setting',
+    route: AiSettingRoutes,
+  },
+  {
+    path: '/ai-source',
+    route: AiSourceRoutes,
+  },
+  {
+    path: '/ai-run',
+    route: AiRunRoutes,
+  },
+  {
+    path: '/ai-command',
+    route: AiCommandRoutes,
+  },
+  {
+    path: '/ai-audit-log',
+    route: AiAuditLogRoutes,
   },
 ];
 
