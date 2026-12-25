@@ -89,7 +89,7 @@ const MediaPage = () => {
         name="Media"
         slot={
           <Button onClick={onAdd}>
-            <Plus className="h-4 w-4" /> Add Media
+            <Plus className="size-4" /> Add media
           </Button>
         }
       />

@@ -8,7 +8,7 @@ export const createMediaValidationSchema = z.object({
     file: z.string({ required_error: 'File ID is required' }),
     type: z.enum(['image', 'video', 'audio', 'document']),
     url: z.string({ required_error: 'URL is required' }).url(),
-    thumbnail_url: z.string().url().optional(),
+    thumbnail_url: z.string().url().or(z.literal('')).optional(),
     tags: z.array(z.string()).optional(),
   }),
 });
@@ -18,7 +18,7 @@ export const updateMediaValidationSchema = z.object({
     title: z.string().min(1).optional(),
     description: z.string().optional(),
     alt_text: z.string().optional(),
-    thumbnail_url: z.string().url().optional(),
+    thumbnail_url: z.string().url().or(z.literal('')).optional(),
     status: z.enum(['active', 'inactive', 'archived']).optional(),
     tags: z.array(z.string()).optional(),
   }),
