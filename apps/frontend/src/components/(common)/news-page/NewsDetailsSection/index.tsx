@@ -95,9 +95,10 @@ const NewsDetailsSection: React.FC<TNewsSectionProps> = ({ news, related }) => {
                 {author?._id && <FollowAuthorButton authorId={author._id} />}
               </div>
             )}
+            {/* On phones each date has its own line, so the row does not re-wrap when the web font arrives. */}
             <div className="meta-line text-muted-foreground gap-y-1 text-sm">
               {news.published_at && (
-                <span>
+                <span className="max-sm:basis-full">
                   প্রকাশিত:{" "}
                   <time dateTime={new Date(news.published_at).toISOString()}>
                     {formatDate(news.published_at, "datetime")}
@@ -105,7 +106,7 @@ const NewsDetailsSection: React.FC<TNewsSectionProps> = ({ news, related }) => {
                 </span>
               )}
               {news.is_edited && news.edited_at && (
-                <span>
+                <span className="max-sm:basis-full">
                   আপডেট:{" "}
                   <time dateTime={new Date(news.edited_at).toISOString()}>
                     {formatDate(news.edited_at, "datetime")}
