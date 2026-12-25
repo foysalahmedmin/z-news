@@ -11,19 +11,18 @@ import RemovableTag from "../RemovableTag";
 import type { NewsFormData } from "../schema";
 
 type TagsInputProps = {
-  name: "tags" | "seo.keywords";
   label: string;
   placeholder: string;
 };
 
-const TagsInput = ({ name, label, placeholder }: TagsInputProps) => {
+const TagsInput = ({ label, placeholder }: TagsInputProps) => {
   const id = useId();
   const { setValue, watch } = useFormContext<NewsFormData>();
   const [inputValue, setInputValue] = useState("");
-  const tags = (watch(name as "tags") as string[]) || [];
+  const tags = watch("tags") || [];
 
   const setTags = (value: string[]) =>
-    setValue(name as "tags", value, { shouldDirty: true });
+    setValue("tags", value, { shouldDirty: true });
 
   const addTag = () => {
     const tag = inputValue.trim();

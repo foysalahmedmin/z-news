@@ -1,13 +1,7 @@
 import type { TItem } from "@/types/route-menu.type";
 
-// Ported from apps/adminpanel's src/assets/data/route-menu-items.tsx, minus
-// the `element`/AuthWrapper/react-router JSX (Next.js uses file-based
-// routing under app/(dashboard)/admin/, so this data now only drives the
-// sidebar menu + breadcrumbs via RouteMenu.getMenus(), not route building).
-// Fixed a bug from the source: every role check used the misspelled
-// "supper-admin", which never matches the backend's actual "super-admin"
-// role (apps/backend/src/enums/user-role.enum.ts) — silently breaking
-// super-admin-only menu/route visibility in the original app.
+// The sidebar menu, the breadcrumbs and, through proxy.ts, which role may open
+// which page.
 export const items: TItem[] = [
   {
     menuType: "title",
@@ -189,14 +183,7 @@ export const items: TItem[] = [
     name: "Badges",
   },
   {
-    roles: [
-      "super-admin",
-      "admin",
-      "author",
-      "editor",
-      "contributor",
-      "user",
-    ],
+    roles: ["super-admin", "admin", "author", "editor", "contributor", "user"],
     menuType: "title",
     name: "Settings",
   },

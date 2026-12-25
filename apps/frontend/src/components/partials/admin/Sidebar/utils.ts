@@ -1,8 +1,6 @@
 /**
  * Determines whether a menu path should be treated as "active" for the
- * given pathname. This replaces react-router's `NavLink` active-matching
- * (used by apps/adminpanel) now that we're on Next.js App Router, which has
- * no built-in equivalent.
+ * given pathname.
  *
  * Exact match is always active. Prefix match (`pathname` starting with
  * `path + "/"`) is also active so nested routes (e.g. an edit page under a

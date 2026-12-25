@@ -89,7 +89,7 @@ const CategoriesAndTags = () => {
           </FormControl>
         </div>
 
-        <TagsInput name="tags" label="Tags" placeholder="Add a tag" />
+        <TagsInput label="Tags" placeholder="Add a tag" />
 
         <ChoiceField
           label="Layout"

@@ -11,8 +11,7 @@ type TRoutePattern = { segments: string[]; roles?: readonly string[] };
 
 // Builds a flat list of { segments, roles } from admin-menu-items.ts's tree,
 // e.g. `files` -> `edit/:id` becomes segments ["files", "edit", ":id"]. A
-// child's own `roles` overrides its parent's (matches how the source app's
-// per-route AuthWrapper roles worked); a child with no `roles` inherits the
+// child's own `roles` overrides its parent's; a child with no `roles` inherits the
 // nearest ancestor's. This lets middleware enforce the same per-route role
 // restrictions the sidebar/menu already encodes, instead of one blanket
 // "any admin-ish role can reach any /admin/* route" check.

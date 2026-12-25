@@ -3,10 +3,7 @@
 import debounce from "@/utils/debounce";
 import { useCallback, useEffect, useState } from "react";
 
-// Tracks whether the mobile (off-canvas) sidebar is open, and auto-closes it
-// when the viewport grows into the desktop breakpoint. Pure UI state, no
-// external data dependency, so it's shared as-is (ported from
-// apps/adminpanel's hook of the same name).
+// The mobile sidebar: closes by itself when the screen grows to desktop width.
 export const useSidebar = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 

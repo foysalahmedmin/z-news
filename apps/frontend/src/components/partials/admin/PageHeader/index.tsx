@@ -7,15 +7,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import useAdminMenu from "../hooks/useAdminMenu";
 
-// Ported from apps/adminpanel's src/components/sections/PageHeader/index.tsx.
-// The original derived the active breadcrumb trail from Redux
-// (`useMenu().activeBreadcrumbs`, populated by a react-router location
-// listener). Next.js's App Router has no such listener, so this reads the
-// current path from `usePathname()` and looks it up directly in
-// `useAdminMenu()`'s `breadcrumbsMap` (see builder/RouteMenu.ts) — the
-// same source of truth the admin Sidebar already uses for its menu tree.
-// Used across every /admin/* page, so it lives with the other shared admin
-// partials rather than being colocated with a single page.
+// The title and trail come from the sidebar menu unless the page gives its own.
 type PageHeaderProps = {
   className?: string;
   name?: string;

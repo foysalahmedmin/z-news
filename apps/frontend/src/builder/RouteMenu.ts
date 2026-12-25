@@ -6,10 +6,7 @@ import type {
   TRouteType,
 } from "@/types/route-menu.type";
 
-// Ported from apps/adminpanel's src/builder/RouteMenu.ts, menu-only. The
-// original also built a react-router route tree (getRoutes/RouteProcessor);
-// Next.js's App Router is file-based, so that half doesn't apply here and
-// was dropped rather than ported dead.
+// Builds the sidebar menu and breadcrumbs from data/admin-menu-items.ts.
 
 class PathUtils {
   private static readonly TRIM_REGEX = /^\/|\/$/g;
