@@ -1,13 +1,13 @@
 "use client";
 
-import { useClickOutside } from "@/hooks/ui/useClickOutside";
+import useDialog from "@/hooks/ui/useDialog";
 import type { OverlayState } from "@/hooks/ui/useOverlayState";
 import useOverlayState from "@/hooks/ui/useOverlayState";
 import { cn } from "@/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 import type { ComponentProps } from "react";
-import React, { createContext, Fragment, useContext } from "react";
+import React, { createContext, Fragment, useContext, useId } from "react";
 import PortalWrapper from "../wrappers/PortalWrapper";
 import type { ButtonProps } from "./Button";
 import { Button } from "./Button";
@@ -28,7 +28,7 @@ const drawerVariants = cva(
 );
 
 const drawerBackdropVariants = cva(
-  "drawer-backdrop fixed inset-0 z-[100] bg-black/25 transition-opacity duration-300",
+  "drawer-backdrop fixed inset-0 z-[100] bg-black/50 transition-opacity duration-300",
   {
     variants: {
       variant: {
@@ -54,7 +54,7 @@ const drawerBackdropVariants = cva(
 );
 
 const drawerContentVariants = cva(
-  "drawer-content fixed z-[1000] h-full overflow-y-auto bg-card transition-transform duration-300",
+  "drawer-content fixed z-[1000] h-dvh overflow-y-auto overscroll-contain bg-card outline-none transition-transform duration-300",
   {
     variants: {
       variant: {
@@ -85,7 +85,7 @@ const drawerContentVariants = cva(
 
 type DrawerContextType = OverlayState &
   VariantProps<typeof drawerVariants> &
-  VariantProps<typeof drawerContentVariants>;
+  VariantProps<typeof drawerContentVariants> & { titleId: string };
 type DrawerProps = ComponentProps<"div"> &
   VariantProps<typeof drawerVariants> &
   VariantProps<typeof drawerContentVariants> & {
@@ -127,11 +127,14 @@ const DrawerRoot: React.FC<DrawerProps> = ({
   ...props
 }) => {
   const overlayState = useOverlayState(isOpenProp, setIsOpenProp);
+  const titleId = useId();
 
   const Comp = asPortal ? PortalWrapper : Fragment;
 
   return (
-    <DrawerContext.Provider value={{ ...overlayState, variant, size, side }}>
+    <DrawerContext.Provider
+      value={{ ...overlayState, variant, size, side, titleId }}
+    >
       <Comp>
         <div
           className={cn(drawerVariants({ variant, className }), {
@@ -182,15 +185,26 @@ const DrawerContent: React.FC<DrawerContentProps> = ({
   children,
   ...props
 }) => {
-  const { isOpen, onClose } = useDrawer();
-  const ref = useClickOutside<HTMLDivElement>(onClose);
+  const drawer = useDrawer();
+  const { isOpen, onClose, titleId } = drawer;
+  const ref = useDialog<HTMLDivElement>(isOpen, onClose);
 
   return (
     <div
-      className={cn(drawerContentVariants({ variant, size, side, className }), {
-        [cn("translate-x-0", activeClassName)]: isOpen,
-      })}
+      className={cn(
+        drawerContentVariants({
+          variant,
+          size: size ?? drawer.size,
+          side: side ?? drawer.side,
+          className,
+        }),
+        { [cn("translate-x-0", activeClassName)]: isOpen },
+      )}
       ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={props["aria-label"] ? undefined : titleId}
+      tabIndex={-1}
       {...props}
     >
       {children}
@@ -218,7 +232,11 @@ const DrawerTitle: React.FC<ComponentProps<"h2">> = ({
   children,
   ...props
 }) => (
-  <h2 className={cn("text-lg font-semibold", className)} {...props}>
+  <h2
+    id={useDrawer().titleId}
+    className={cn("text-lg font-semibold", className)}
+    {...props}
+  >
     {children}
   </h2>
 );
@@ -277,13 +295,14 @@ const DrawerCloseTrigger: React.FC<ButtonProps> = ({
   onClick,
   variant = "outline",
   shape = "icon",
-  children = <X className="h-6 w-6" />,
+  children = <X className="size-5" />,
   ...props
 }) => {
   const { onClose } = useDrawer();
 
   return (
     <Button
+      aria-label="Close"
       onClick={(e) => {
         onClose();
         onClick?.(e);

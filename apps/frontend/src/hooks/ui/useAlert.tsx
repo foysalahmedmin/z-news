@@ -1,7 +1,12 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
-import { Modal, ModalBackdrop, ModalContent } from "@/components/ui/Modal";
+import {
+  Modal,
+  ModalBackdrop,
+  ModalContent,
+  ModalTitle,
+} from "@/components/ui/Modal";
 import { useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -54,13 +59,13 @@ const ConfirmModal = ({
       <ModalBackdrop>
         <ModalContent size="sm">
           <div className="p-6 text-center">
-            <h2 className="text-lg font-semibold">{title}</h2>
+            <ModalTitle>{title}</ModalTitle>
             <p className="text-muted-foreground mt-2">{message}</p>
             <div className="mt-4 flex justify-center gap-3">
               <Button onClick={handleCancel} variant={"outline"}>
                 {cancelText}
               </Button>
-              <Button onClick={handleConfirm} className="[--accent:red]">
+              <Button onClick={handleConfirm} className="danger">
                 {confirmText}
               </Button>
             </div>

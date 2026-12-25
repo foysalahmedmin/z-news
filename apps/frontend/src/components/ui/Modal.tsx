@@ -1,5 +1,6 @@
 "use client";
 
+import useDialog from "@/hooks/ui/useDialog";
 import type { OverlayState } from "@/hooks/ui/useOverlayState";
 import useOverlayState from "@/hooks/ui/useOverlayState";
 import { cn } from "@/lib/utils";
@@ -7,7 +8,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import { X } from "lucide-react";
 import type { ComponentProps } from "react";
-import { createContext, Fragment, useContext } from "react";
+import { createContext, Fragment, useContext, useId } from "react";
 import type React from "react";
 import PortalWrapper from "../wrappers/PortalWrapper";
 import type { ButtonProps } from "./Button";
@@ -29,11 +30,11 @@ const modalVariants = cva(
 );
 
 const modalBackdropVariants = cva(
-  "fixed inset-0 z-[100] flex flex-col transition-all duration-200 ease-in-out",
+  "fixed inset-0 z-[100] flex flex-col p-3 transition-all duration-200 ease-in-out",
   {
     variants: {
       variant: {
-        default: "bg-black/25",
+        default: "bg-black/50",
         none: "",
       },
       size: {
@@ -49,17 +50,17 @@ const modalBackdropVariants = cva(
 );
 
 const modalContentVariants = cva(
-  "transition-all duration-200 ease-in-out transform",
+  "transition-all duration-200 ease-in-out transform outline-none",
   {
     variants: {
       variant: {
         default:
-          "border border-gray-200 max-h-full overflow-y-auto bg-card rounded-lg shadow-xl",
+          "border max-h-full overflow-y-auto overscroll-contain bg-card rounded-lg shadow-xl",
         none: "",
       },
       size: {
         default: "w-full md:w-[32rem] lg:w-[40rem] text-base",
-        sm: "w-[95%] md:w-[32rem]",
+        sm: "w-full md:w-[32rem]",
         base: "w-full md:w-[32rem] lg:w-[40rem]",
         lg: "w-full lg:w-[40rem] xl:w-[48rem]",
         xl: "w-full xl:w-[48rem] 2xl:w-[52rem]",
@@ -81,7 +82,7 @@ const modalContentVariants = cva(
 
 type ModalContextType = OverlayState &
   VariantProps<typeof modalVariants> &
-  VariantProps<typeof modalContentVariants>;
+  VariantProps<typeof modalContentVariants> & { titleId: string };
 type ModalProps = ComponentProps<"div"> &
   VariantProps<typeof modalVariants> &
   VariantProps<typeof modalContentVariants> & {
@@ -123,10 +124,13 @@ const ModalRoot: React.FC<ModalProps> = ({
   ...props
 }) => {
   const overlayState = useOverlayState(isOpenProp, setIsOpenProp);
+  const titleId = useId();
 
   const Comp = asPortal ? PortalWrapper : Fragment;
   return (
-    <ModalContext.Provider value={{ ...overlayState, variant, size, side }}>
+    <ModalContext.Provider
+      value={{ ...overlayState, variant, size, side, titleId }}
+    >
       <Comp>
         <div
           className={cn(modalVariants({ variant, className }), {
@@ -179,13 +183,26 @@ const ModalContent: React.FC<ModalContentProps> = ({
   children,
   ...props
 }) => {
-  const { isOpen } = useModal();
+  const modal = useModal();
+  const { isOpen, onClose, titleId } = modal;
+  const ref = useDialog<HTMLDivElement>(isOpen, onClose);
 
   return (
     <div
-      className={cn(modalContentVariants({ variant, size, side, className }), {
-        [cn("scale-100 opacity-100", activeClassName)]: isOpen,
-      })}
+      className={cn(
+        modalContentVariants({
+          variant,
+          size: size ?? modal.size,
+          side: side ?? modal.side,
+          className,
+        }),
+        { [cn("scale-100 opacity-100", activeClassName)]: isOpen },
+      )}
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={props["aria-label"] ? undefined : titleId}
+      tabIndex={-1}
       {...props}
     >
       {children}
@@ -201,7 +218,7 @@ const ModalHeader: React.FC<ComponentProps<"div">> = ({
 }) => (
   <div
     className={cn(
-      "flex items-center justify-between border-b px-6 py-4",
+      "flex items-center justify-between gap-4 border-b px-4 py-3 md:px-6 md:py-4",
       className,
     )}
     {...props}
@@ -216,7 +233,11 @@ const ModalTitle: React.FC<ComponentProps<"h2">> = ({
   children,
   ...props
 }) => (
-  <h2 className={cn("text-lg font-semibold", className)} {...props}>
+  <h2
+    id={useModal().titleId}
+    className={cn("text-lg font-semibold", className)}
+    {...props}
+  >
     {children}
   </h2>
 );
@@ -227,7 +248,7 @@ const ModalBody: React.FC<ComponentProps<"div">> = ({
   children,
   ...props
 }) => (
-  <div className={cn("p-6", className)} {...props}>
+  <div className={cn("p-4 md:p-6", className)} {...props}>
     {children}
   </div>
 );
@@ -240,7 +261,7 @@ const ModalFooter: React.FC<ComponentProps<"div">> = ({
 }) => (
   <div
     className={cn(
-      "flex items-center justify-end gap-3 border-t px-6 py-4",
+      "flex items-center justify-end gap-3 border-t px-4 py-3 md:px-6 md:py-4",
       className,
     )}
     {...props}
@@ -275,13 +296,14 @@ const ModalCloseTrigger: React.FC<ButtonProps> = ({
   onClick,
   variant = "outline",
   shape = "icon",
-  children = <X className="h-6 w-6" />,
+  children = <X className="size-5" />,
   ...props
 }) => {
   const { onClose } = useModal();
 
   return (
     <Button
+      aria-label="Close"
       onClick={(e) => {
         onClose();
         onClick?.(e);
