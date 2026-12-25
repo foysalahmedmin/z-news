@@ -1,6 +1,5 @@
 export const SEO = {
-  title: "Daini keidin",
-  description: "A new website for Daini keidin",
-  keywords: ["Daini keidin", "Daini keidin", "Daini keidin"],
+  title: "Z-News | সর্বশেষ সংবাদ",
+  description: "সর্বশেষ সংবাদ, নিরপেক্ষ বিশ্লেষণ এবং সঠিক তথ্য।",
   image: "/icon.png",
 };

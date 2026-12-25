@@ -1,4 +1,4 @@
-import { ENV } from "@/config";
+import { ENV, SEO } from "@/config";
 import AppProviders from "@/providers/AppProviders";
 import type { Metadata } from "next";
 import { Noto_Serif_Bengali } from "next/font/google";
@@ -13,8 +13,8 @@ const noto = Noto_Serif_Bengali({
 export const metadata: Metadata = {
   // Resolves relative OG/canonical URLs (e.g. "/thumbnail.png") to absolute ones.
   metadataBase: new URL(ENV.app_url),
-  title: "Z-News",
-  description: "Z-News",
+  title: { default: SEO.title, template: "%s - Z-News" },
+  description: SEO.description,
 };
 
 export default function RootLayout({
@@ -23,48 +23,30 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bn" dir="ltr">
+    <html lang="bn" dir="ltr" suppressHydrationWarning>
       <head>
-        {/* Reads usePreference.tsx's "preference" cookie (not localStorage —
-            cookies are readable from both server and client) and applies
-            theme/direction/language to <html> before first paint, so there's
-            no flash of the wrong theme while React hydrates. Deliberately a
-            client-only script rather than reading the cookie in this layout
-            server-side: next/headers' cookies() would force this whole site
-            into fully dynamic rendering (no more static/ISR pages), just to
-            avoid a flash this synchronous head script already fully
-            prevents on its own — scripts here always run before the browser
-            paints, regardless of what the server rendered. */}
+        {/* Applies the saved theme and direction (usePreference.tsx) before
+            the first paint. Reading the cookie on the server instead would
+            make every page dynamic. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function () {
                 try {
                   var match = document.cookie.match(/(?:^|; )preference=([^;]*)/);
-                  var raw = match ? decodeURIComponent(match[1]) : null;
-                  var s = raw ? JSON.parse(raw) : null;
+                  var saved = match ? JSON.parse(decodeURIComponent(match[1])) : {};
+                  var isDark = saved.theme === "dark" ||
+                    (saved.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
                   var root = document.documentElement;
-
-                  var theme = (s && s.theme) || "light";
-                  var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-                  var mode = theme === "dark" ? "dark" : theme === "light" ? "light" : (prefersDark ? "dark" : "light");
-                  root.classList.remove("light", "dark");
-                  root.classList.add(mode);
-
-                  var dir = (s && s.direction) || "ltr";
-                  root.setAttribute("dir", dir);
-
-                  var lang = (s && s.language) || "bn";
-                  root.setAttribute("lang", lang);
+                  root.classList.add(isDark ? "dark" : "light");
+                  if (saved.direction) root.dir = saved.direction;
                 } catch (e) {}
               })();
             `,
           }}
         />
       </head>
-      <body
-        className={`${noto.variable} antialiased`}
-      >
+      <body className={`${noto.variable} antialiased`}>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>
