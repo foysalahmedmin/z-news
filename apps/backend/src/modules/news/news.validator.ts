@@ -123,7 +123,7 @@ export const updateSelfNewsValidationSchema = z.object({
       if (!val) return [];
       return Array.isArray(val) ? val.filter(Boolean) : [val].filter(Boolean);
     }, z.array(idSchema).optional()),
-    event: idSchema.optional(),
+    event: idSchema.nullable().optional(),
     status: statusEnum.optional(),
     layout: z.string().optional(),
     is_featured: z
@@ -134,7 +134,7 @@ export const updateSelfNewsValidationSchema = z.object({
       }, z.boolean())
       .optional(),
     published_at: z.coerce.date().optional(),
-    expired_at: z.coerce.date().optional(),
+    expired_at: z.coerce.date().nullable().optional(),
     ...newsExtraFieldsSchema,
   }),
 });
@@ -162,7 +162,7 @@ export const updateNewsValidationSchema = z.object({
       if (!val) return [];
       return Array.isArray(val) ? val.filter(Boolean) : [val].filter(Boolean);
     }, z.array(idSchema).optional()),
-    event: idSchema.optional(),
+    event: idSchema.nullable().optional(),
     status: statusEnum.optional(),
     layout: z.string().optional(),
     is_featured: z
@@ -173,7 +173,7 @@ export const updateNewsValidationSchema = z.object({
       }, z.boolean())
       .optional(),
     published_at: z.coerce.date().optional(),
-    expired_at: z.coerce.date().optional(),
+    expired_at: z.coerce.date().nullable().optional(),
     ...newsExtraFieldsSchema,
   }),
 });

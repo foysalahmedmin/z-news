@@ -24,7 +24,7 @@ export const updateSelfNewsHeadlineValidationSchema = z.object({
     news: idSchema.optional(),
     status: statusEnum.optional(),
     published_at: z.coerce.date().optional(),
-    expired_at: z.coerce.date().optional(),
+    expired_at: z.coerce.date().nullable().optional(),
   }),
 });
 
@@ -48,7 +48,7 @@ export const updateNewsHeadlineValidationSchema = z.object({
     news: idSchema.optional(),
     status: statusEnum.optional(),
     published_at: z.coerce.date().optional(),
-    expired_at: z.coerce.date().optional(),
+    expired_at: z.coerce.date().nullable().optional(),
   }),
 });
 

@@ -70,7 +70,7 @@ export const getPublicNewsHeadlines = async (
 
     const filter = {
       published_at: { $lte: date },
-      $or: [{ expired_at: { $exists: false } }, { expired_at: { $gte: date } }],
+      $or: [{ expired_at: null }, { expired_at: { $gte: date } }],
       status: 'published',
     };
 
