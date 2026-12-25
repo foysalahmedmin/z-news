@@ -178,7 +178,7 @@ const NewsArticlesDataTableSection: React.FC<
             >
               <Button
                 asChild={true}
-                className={cn("[--accent:blue]", {
+                className={cn("info", {
                   disabled: row?.status !== "published",
                 })}
                 size={"sm"}
@@ -200,7 +200,7 @@ const NewsArticlesDataTableSection: React.FC<
             >
               <Button
                 asChild={true}
-                className={cn("[--accent:green]", {
+                className={cn("success", {
                   disabled:
                     info?.role !== "admin" && row.author?._id !== info?._id,
                 })}
@@ -240,7 +240,7 @@ const NewsArticlesDataTableSection: React.FC<
             <Button
               disabled={info?.role !== "admin" && row.author?._id !== info?._id}
               onClick={() => onDelete(row)}
-              className="[--accent:red]"
+              className="danger"
               size={"sm"}
               variant="outline"
               shape={"icon"}

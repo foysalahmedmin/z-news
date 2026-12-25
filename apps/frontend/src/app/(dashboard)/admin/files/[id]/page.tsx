@@ -122,7 +122,7 @@ const FilesViewPage = () => {
             <Button
               variant="outline"
               onClick={onDelete}
-              className="[--accent:red]"
+              className="danger"
             >
               <Trash className="h-4 w-4" />
               Delete

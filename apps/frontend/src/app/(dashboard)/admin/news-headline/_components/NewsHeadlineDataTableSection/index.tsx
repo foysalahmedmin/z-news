@@ -129,7 +129,7 @@ const NewsHeadlineDataTableSection: React.FC<
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

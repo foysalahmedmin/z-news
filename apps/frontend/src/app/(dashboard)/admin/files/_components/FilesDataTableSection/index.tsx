@@ -153,7 +153,7 @@ const FilesDataTableSection: React.FC<FilesDataTableSectionProps> = ({
           <Link href={`/admin/files/${row._id}`}>
             <Button
               asChild={true}
-              className="[--accent:green]"
+              className="success"
               size={"sm"}
               variant="outline"
               shape={"icon"}
@@ -171,7 +171,7 @@ const FilesDataTableSection: React.FC<FilesDataTableSectionProps> = ({
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

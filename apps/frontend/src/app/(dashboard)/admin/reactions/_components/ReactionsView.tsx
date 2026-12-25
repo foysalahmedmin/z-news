@@ -355,7 +355,7 @@ const ReactionsView: React.FC = () => {
                           onClick={() => handleViewNews(item.news._id)}
                           size={"sm"}
                           variant="outline"
-                          className="[--accent:blue]"
+                          className="info"
                           shape={"default"}
                         >
                           <FileText className="size-4" />
@@ -365,7 +365,7 @@ const ReactionsView: React.FC = () => {
                             onClick={() => handleApprove(item)}
                             size={"sm"}
                             variant="outline"
-                            className="[--accent:green]"
+                            className="success"
                             shape={"default"}
                           >
                             <CheckCheck className="size-4" />
@@ -377,7 +377,7 @@ const ReactionsView: React.FC = () => {
                             onClick={() => handleReject(item)}
                             size={"sm"}
                             variant="outline"
-                            className="[--accent:orange]"
+                            className="warning"
                             shape={"default"}
                           >
                             Reject
@@ -387,7 +387,7 @@ const ReactionsView: React.FC = () => {
                           onClick={() => handleDelete(item)}
                           size={"sm"}
                           variant="outline"
-                          className="text-red-600 [--accent:red] hover:text-red-700"
+                          className="danger"
                           shape={"default"}
                         >
                           <Trash2 className="size-4" />

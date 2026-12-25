@@ -158,7 +158,7 @@ const BadgesDataTableSection: React.FC<BadgesDataTableSectionProps> = ({
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

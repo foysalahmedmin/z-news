@@ -151,7 +151,7 @@ const MediaDataTableSection: React.FC<MediaDataTableSectionProps> = ({
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

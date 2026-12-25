@@ -200,7 +200,7 @@ const ProfileNewsDataTableSection: React.FC<
               >
                 <Button
                   asChild={true}
-                  className="[--accent:blue]"
+                  className="info"
                   size={"sm"}
                   variant="outline"
                   shape={"icon"}
@@ -213,7 +213,7 @@ const ProfileNewsDataTableSection: React.FC<
               <Link href={`/admin/news-articles/${row._id}`}>
                 <Button
                   asChild={true}
-                  className="[--accent:green]"
+                  className="success"
                   size={"sm"}
                   variant="outline"
                   shape={"icon"}
@@ -232,7 +232,7 @@ const ProfileNewsDataTableSection: React.FC<
             {canDelete && (
               <Button
                 onClick={() => onDelete(row)}
-                className="[--accent:red]"
+                className="danger"
                 size={"sm"}
                 variant="outline"
                 shape={"icon"}

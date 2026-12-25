@@ -90,7 +90,7 @@ const EventsDataTableSection: React.FC<EventsDataTableSectionProps> = ({
         <div className="flex w-full items-center justify-center gap-2">
           <Button
             asChild={true}
-            className="[--accent:green]"
+            className="success"
             size={"sm"}
             variant="outline"
             shape={"icon"}
@@ -107,7 +107,7 @@ const EventsDataTableSection: React.FC<EventsDataTableSectionProps> = ({
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

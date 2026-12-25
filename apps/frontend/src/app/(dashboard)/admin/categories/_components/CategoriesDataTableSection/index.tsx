@@ -98,7 +98,7 @@ const CategoriesDataTableSection: React.FC<CategoriesDataTableSectionProps> = ({
           <Link href={`/admin/categories/${row._id}`}>
             <Button
               asChild={true}
-              className="[--accent:green]"
+              className="success"
               size={"sm"}
               variant="outline"
               shape={"icon"}
@@ -116,7 +116,7 @@ const CategoriesDataTableSection: React.FC<CategoriesDataTableSectionProps> = ({
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

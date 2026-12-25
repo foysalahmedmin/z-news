@@ -94,7 +94,7 @@ const CategoryDataTableSection: React.FC<CategoryDataTableSectionProps> = ({
         <div className="flex w-full items-center justify-center gap-2">
           <Button
             asChild={true}
-            className="[--accent:green]"
+            className="success"
             size={"sm"}
             variant="outline"
             shape={"icon"}
@@ -113,7 +113,7 @@ const CategoryDataTableSection: React.FC<CategoryDataTableSectionProps> = ({
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

@@ -110,7 +110,7 @@ const NotificationsDataTableSection: React.FC<
         <div className="flex w-full items-center justify-center gap-2">
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

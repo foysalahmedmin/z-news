@@ -123,7 +123,7 @@ const NewsBreakDataTableSection: React.FC<NewsBreakDataTableSectionProps> = ({
           </Button>
           <Button
             onClick={() => onDelete(row)}
-            className="[--accent:red]"
+            className="danger"
             size={"sm"}
             variant="outline"
             shape={"icon"}

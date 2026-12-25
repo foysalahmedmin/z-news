@@ -258,7 +258,7 @@ const NotificationsView: React.FC = () => {
                             onClick={() => handleMarkAsRead(item)}
                             size={"sm"}
                             variant="outline"
-                            className="[--accent:green]"
+                            className="success"
                             shape={"default"}
                           >
                             <CheckCheck className="size-4" />
@@ -269,7 +269,7 @@ const NotificationsView: React.FC = () => {
                           onClick={() => handleDelete(item)}
                           size={"sm"}
                           variant="outline"
-                          className="text-red-600 [--accent:red] hover:text-red-700"
+                          className="danger"
                           shape={"default"}
                         >
                           <Trash2 className="size-4" />
