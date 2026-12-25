@@ -47,13 +47,16 @@ const MyReadingListsSection: React.FC = () => {
       ) : isError ? (
         <LoadError onRetry={refetch} />
       ) : data.data?.length ? (
-        <ul className="news-list">
-          {data.data.map((list) => (
-            <li key={list._id}>
-              <ReadingListCard list={list} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <h2 className="sr-only">আমার তালিকা</h2>
+          <ul className="news-list">
+            {data.data.map((list) => (
+              <li key={list._id}>
+                <ReadingListCard list={list} />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <p className="text-muted-foreground">
           এখনো কোনো তালিকা নেই। একটি তালিকা তৈরি করে সংরক্ষিত সংবাদ বিষয় ধরে

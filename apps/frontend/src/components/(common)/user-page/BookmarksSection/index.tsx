@@ -83,6 +83,7 @@ const BookmarksSection: React.FC = () => {
 
   return (
     <>
+      <h2 className="sr-only">সংবাদ</h2>
       <ul className="news-list">
         {bookmarks.map(({ _id, news, notes, is_read, reading_list }) => (
           <li key={_id} className="space-y-3">

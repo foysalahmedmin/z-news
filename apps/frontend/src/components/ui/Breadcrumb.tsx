@@ -30,7 +30,7 @@ const Breadcrumb = ({ items }: { items: TBreadcrumbs }) => {
                   {item.path ? (
                     <Link
                       href={item.path}
-                      className="hover:text-foreground hover:underline"
+                      className="hover:text-foreground -my-2 py-2 hover:underline"
                     >
                       {item.name}
                     </Link>

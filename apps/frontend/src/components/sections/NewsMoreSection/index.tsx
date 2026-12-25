@@ -90,11 +90,13 @@ const NewsMoreSection: React.FC<NewsMoreSectionProps> = ({
       })}
     >
       <div className="container">
-        {title && (
+        {title ? (
           <div className="mb-4 flex items-center gap-4 md:mb-8">
             <h2 className="text-xl font-bold md:text-3xl">{title}</h2>
             <div className="border-muted-foreground flex-1 border-y py-1" />
           </div>
+        ) : (
+          <h2 className="sr-only">সংবাদ</h2>
         )}
         <div
           className={

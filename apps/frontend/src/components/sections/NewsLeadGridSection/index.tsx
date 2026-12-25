@@ -13,6 +13,7 @@ const NewsLeadGridSection: React.FC<{ data?: TNews[] }> = ({ data }) => {
   return (
     <section>
       <div className="container">
+        <h2 className="sr-only">প্রধান সংবাদ</h2>
         <div
           className={cn(
             "news-rows md:grid-cols-2 lg:grid-cols-3",

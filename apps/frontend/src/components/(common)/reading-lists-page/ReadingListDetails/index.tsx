@@ -175,16 +175,19 @@ const ReadingListDetails: React.FC<ReadingListDetailsProps> = ({
       )}
 
       {stories.length ? (
-        <div className="news-list border-t pt-4">
-          {stories.map(({ _id, news }) => (
-            <NewsCard
-              key={_id}
-              type="list"
-              news={news!}
-              classNameThumbnail="md:w-1/3"
-            />
-          ))}
-        </div>
+        <>
+          <h2 className="sr-only">সংবাদ</h2>
+          <div className="news-list border-t pt-4">
+            {stories.map(({ _id, news }) => (
+              <NewsCard
+                key={_id}
+                type="list"
+                news={news!}
+                classNameThumbnail="md:w-1/3"
+              />
+            ))}
+          </div>
+        </>
       ) : (
         <p className="text-muted-foreground border-t py-10 text-center">
           এই তালিকায় এখনো কোনো সংবাদ নেই।
