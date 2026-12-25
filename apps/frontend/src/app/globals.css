@@ -88,13 +88,110 @@
   --accent-foreground: var(--secondary-foreground);
 }
 
-@utility accent {
-  --accent: var(--accent);
-  --accent-foreground: var(--accent-foreground);
-  --primary: var(--accent);
-  --primary-foreground: var(--accent-foreground);
-  --secondary: var(--accent);
-  --secondary-foreground: var(--accent-foreground);
+/* action colors: readable as text and as a button fill in both themes */
+@utility danger {
+  --accent: var(--color-red-700);
+  --accent-foreground: var(--color-white);
+
+  @variant dark {
+    --accent: var(--color-red-400);
+    --accent-foreground: var(--color-black);
+  }
+}
+
+@utility success {
+  --accent: var(--color-green-700);
+  --accent-foreground: var(--color-white);
+
+  @variant dark {
+    --accent: var(--color-green-400);
+    --accent-foreground: var(--color-black);
+  }
+}
+
+@utility info {
+  --accent: var(--color-blue-700);
+  --accent-foreground: var(--color-white);
+
+  @variant dark {
+    --accent: var(--color-blue-400);
+    --accent-foreground: var(--color-black);
+  }
+}
+
+@utility warning {
+  --accent: var(--color-amber-700);
+  --accent-foreground: var(--color-white);
+
+  @variant dark {
+    --accent: var(--color-amber-400);
+    --accent-foreground: var(--color-black);
+  }
+}
+
+/* news as hairline-divided rows */
+@utility news-list {
+  & > * {
+    padding-block: calc(var(--spacing) * 3);
+
+    @variant md {
+      padding-block: calc(var(--spacing) * 4);
+    }
+  }
+  & > :first-child {
+    padding-top: 0;
+  }
+  & > :not(:first-child) {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* the same rows on phones, a gap grid from md up */
+@utility news-rows {
+  display: grid;
+  gap: calc(var(--spacing) * 4);
+
+  @variant max-md {
+    gap: 0;
+    @apply news-list;
+  }
+}
+
+/* "date | category | …": the divider before a wrapped line is clipped away */
+@utility meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  clip-path: inset(-4px -4px -4px 0);
+
+  & > * {
+    margin-inline: -7px 13px;
+    background: linear-gradient(currentColor 0 0) 0 50% / 1px 0.9em no-repeat;
+    padding-inline-start: 7px;
+  }
+}
+
+/* the same arrow in every browser, in line with the other fields */
+@utility select-arrow {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right calc(var(--spacing) * 3) center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+
+  &:dir(rtl) {
+    background-position-x: left calc(var(--spacing) * 3);
+  }
+}
+
+/* one-line rows that scroll sideways on phones (tabs, category strip) */
+@utility scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* underline effect */
@@ -122,6 +219,11 @@
 @layer base {
   @import "../assets/styles/base/variables.css";
   @import "../assets/styles/base/typography.css";
+
+  /* Chromium's clear button is bright blue. */
+  ::-webkit-search-cancel-button {
+    filter: grayscale(1);
+  }
 }
 
 /* Component Styles */
