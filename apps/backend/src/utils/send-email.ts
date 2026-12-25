@@ -15,7 +15,9 @@ export const sendEmail = async ({
   const transporter = nodemailer.createTransport({
     host: 'smtp.gmail.com',
     port: 587,
-    secure: config.node_env === 'production' ? true : false,
+    secure: false,
+    requireTLS: true,
+    // Port 587 starts in plain text and upgrades with STARTTLS; `secure` is for port 465.
     auth: {
       user: config.auth_user_email,
       pass: config.auth_user_email_password,

@@ -306,13 +306,13 @@ export const forgetPassword = async (payload: TForgetPassword) => {
   );
 
   const link = `${config.reset_password_ui_link}?id=${user.email}&token=${resetToken}`;
-  const content = `<a href="${link}">Click here to reset your password</a>`;
 
-  sendEmail({
+  // Awaited: an unhandled rejection shuts the whole server down.
+  await sendEmail({
     to: user.email,
-    subject: 'Z-News Password Change Link',
-    text: 'Reset your password within 10 minuets',
-    html: content,
+    subject: 'Z-News: নতুন পাসওয়ার্ড দেওয়ার লিংক',
+    text: `নতুন পাসওয়ার্ড দিতে এই লিংকে যান:\n${link}\n\nলিংকটি অল্প সময় কাজ করবে। আপনি অনুরোধ না করে থাকলে কিছু করতে হবে না।`,
+    html: `<p><a href="${link}">নতুন পাসওয়ার্ড দিন</a></p><p>লিংকটি অল্প সময় কাজ করবে। আপনি অনুরোধ না করে থাকলে কিছু করতে হবে না।</p>`,
   });
 };
 
@@ -379,13 +379,12 @@ export const emailVerificationSource = async (user: TJwtPayload) => {
   );
 
   const link = `${config.email_verification_ui_link}?id=${user.email}&token=${resetToken}`;
-  const content = `<a href="${link}">Click here to verify your email</a>`;
 
-  sendEmail({
+  await sendEmail({
     to: user.email,
-    subject: 'Z-News Email Verification Link',
-    text: 'Verify your email within 10 minuets',
-    html: content,
+    subject: 'Z-News: ইমেইল যাচাইয়ের লিংক',
+    text: `আপনার ইমেইল যাচাই করতে এই লিংকে যান:\n${link}\n\nলিংকটি অল্প সময় কাজ করবে।`,
+    html: `<p><a href="${link}">ইমেইল যাচাই করুন</a></p><p>লিংকটি অল্প সময় কাজ করবে।</p>`,
   });
 };
 

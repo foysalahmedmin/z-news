@@ -329,9 +329,21 @@ describe('AuthService.forgetPassword', () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'john@example.com',
-        subject: 'Z-News Password Change Link',
+        text: expect.stringContaining('token='),
       }),
     );
+  });
+
+  it('should report a failed email instead of leaving it unhandled', async () => {
+    (AuthRepository.findByEmailWithPassword as jest.Mock).mockResolvedValue(
+      mockUserDoc(),
+    );
+    const { sendEmail } = jest.requireMock('../../../utils/send-email');
+    sendEmail.mockRejectedValueOnce(new Error('SMTP down'));
+
+    await expect(
+      AuthService.forgetPassword({ email: 'john@example.com' }),
+    ).rejects.toThrow('SMTP down');
   });
 
   it('should throw 404 when user not found', async () => {
@@ -396,7 +408,7 @@ describe('AuthService.emailVerificationSource', () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'john@example.com',
-        subject: 'Z-News Email Verification Link',
+        text: expect.stringContaining('token='),
       }),
     );
   });
