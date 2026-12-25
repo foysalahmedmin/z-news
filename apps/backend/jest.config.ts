@@ -15,12 +15,12 @@ const config: Config = {
         },
       },
     ],
-    '^.+\\.js$': ['@swc/jest', { jsc: { target: 'es2022' } }],
+    '^.+\\.m?js$': ['@swc/jest', { jsc: { target: 'es2022' } }],
   },
-  // sanitize-html's parser (htmlparser2 and its dom* / entities deps) ships ESM only;
-  // let swc compile those to CommonJS for Jest.
+  // sanitize-html's parser (htmlparser2 and its dom* / entities deps) and some of jsdom's
+  // packages (the scopes below) ship ESM only; let swc compile those to CommonJS for Jest.
   transformIgnorePatterns: [
-    '/node_modules/(?!(\\.pnpm/)?(htmlparser2|domhandler|domutils|domelementtype|entities|dom-serializer)[@/])',
+    '/node_modules/(?!(\\.pnpm/)?((htmlparser2|domhandler|domutils|domelementtype|entities|dom-serializer|parse5)[@/]|@(exodus|asamuzakjp|csstools)[+/]))',
   ],
   clearMocks: true,
   setupFiles: ['<rootDir>/src/test-setup.ts'],
