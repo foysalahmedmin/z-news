@@ -30,7 +30,7 @@ export type TAiSourceSelectors = {
   title?: string;
   content?: string;
   published_at?: string;
-  remove?: string[];
+  exclude?: string[];
 };
 
 // What the fetcher needs to know about an outlet.

@@ -82,3 +82,16 @@ export const contactRateLimiter = rateLimit({
       'Too many messages from this IP, please try again after 15 minutes',
   },
 });
+
+// Buttons in the admin panel that make the AI worker fetch pages from other sites
+export const aiCommandRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipServerRequests,
+  message: {
+    success: false,
+    message: 'Too many test fetches, please try again after 15 minutes',
+  },
+});

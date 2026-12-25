@@ -113,7 +113,7 @@ export const extractArticle = (
       document.querySelector('h1')?.textContent ??
       document.title;
 
-    selectors.remove?.forEach((selector) =>
+    selectors.exclude?.forEach((selector) =>
       document.querySelectorAll(selector).forEach((node) => node.remove()),
     );
 

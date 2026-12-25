@@ -177,7 +177,7 @@ describe('articles', () => {
           title: '.t',
           content: '.body',
           published_at: 'time',
-          remove: ['.ad'],
+          exclude: ['.ad'],
         },
       }),
       options(),
