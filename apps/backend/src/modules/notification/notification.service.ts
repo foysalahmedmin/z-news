@@ -5,7 +5,7 @@ import config from '../../config/env';
 import { emitToUser } from '../../config/socket';
 import {
   generateCacheKey,
-  invalidateCacheByPattern,
+  invalidateNamespaces,
   withCache,
 } from '../../utils/cache.utils';
 import { sendEmail } from '../../utils/send-email';
@@ -19,11 +19,28 @@ import { TNotification, TType } from './notification.type';
 const CACHE_PREFIX = 'notification';
 const CACHE_TTL = 300; // 5 minutes
 
+// The sent messages and each person's own list are cached apart.
+const refreshCache = () =>
+  invalidateNamespaces(CACHE_PREFIX, 'notification-recipient');
+
+// A deleted message also leaves the lists of the people who received it.
+const recall = async (ids: string[]) => {
+  await NotificationRecipient.updateMany(
+    { notification: { $in: ids } },
+    { is_deleted: true },
+  );
+  await refreshCache();
+};
+
+const recallPermanent = async (ids: string[]) => {
+  await NotificationRecipient.deleteMany({ notification: { $in: ids } });
+  await refreshCache();
+};
+
 export const createNotification = async (
   data: TNotification,
 ): Promise<TNotification> => {
   const result = await NotificationRepository.create(data);
-  await invalidateCacheByPattern(`${CACHE_PREFIX}:*`);
 
   const roles = data.audience?.roles;
   const userIds = data.audience?.user_ids;
@@ -55,6 +72,7 @@ export const createNotification = async (
     }
   }
 
+  await refreshCache();
   return result;
 };
 
@@ -107,6 +125,7 @@ export const sendNewsNotification = async (payload: {
       }));
 
       await NotificationRecipient.insertMany(recipients);
+      await refreshCache();
 
       // Emit to each admin individually
       const populatedRecipients = await NotificationRecipient.find({
@@ -175,6 +194,7 @@ export const sendNewsNotification = async (payload: {
       };
 
       const createdRecipient = await NotificationRecipient.create(recipient);
+      await refreshCache();
 
       const result = await NotificationRecipient.findOne({
         _id: createdRecipient._id,
@@ -255,7 +275,7 @@ export const updateNotification = async (
 
   const result = await NotificationRepository.updateById(id, payload);
   if (result) {
-    await invalidateCacheByPattern(`${CACHE_PREFIX}:*`);
+    await refreshCache();
   }
 
   return result!;
@@ -290,7 +310,7 @@ export const deleteNotification = async (id: string): Promise<void> => {
   }
 
   await notification.softDelete();
-  await invalidateCacheByPattern(`${CACHE_PREFIX}:*`);
+  await recall([id]);
 };
 
 export const deleteNotificationPermanent = async (
@@ -302,6 +322,7 @@ export const deleteNotificationPermanent = async (
   }
 
   await NotificationRepository.hardDeleteById(id);
+  await recallPermanent([id]);
 };
 
 export const deleteNotifications = async (
@@ -315,6 +336,7 @@ export const deleteNotifications = async (
   const notFoundIds = ids.filter((id) => !foundIds.includes(id));
 
   await NotificationRepository.softDeleteManyByIds(foundIds);
+  await recall(foundIds);
 
   return {
     count: foundIds.length,
@@ -335,6 +357,7 @@ export const deleteNotificationsPermanent = async (
   const notFoundIds = ids.filter((id) => !foundIds.includes(id));
 
   await NotificationRepository.hardDeleteManyByIds(foundIds);
+  await recallPermanent(foundIds);
 
   return {
     count: foundIds.length,

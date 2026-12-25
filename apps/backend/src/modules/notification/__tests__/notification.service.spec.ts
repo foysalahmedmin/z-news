@@ -31,6 +31,7 @@ jest.mock('../../notification-recipient/notification-recipient.model', () => ({
     find: jest.fn(),
     create: jest.fn(),
     findOne: jest.fn(),
+    updateMany: jest.fn(),
   },
 }));
 jest.mock('../../news/news.model', () => ({
@@ -44,7 +45,7 @@ jest.mock('../../../config/socket', () => ({
 }));
 jest.mock('../../../utils/cache.utils', () => ({
   generateCacheKey: jest.fn(),
-  invalidateCacheByPattern: jest.fn(),
+  invalidateNamespaces: jest.fn(),
   withCache: jest.fn((_key: string, _ttl: number, cb: () => Promise<unknown>) =>
     cb(),
   ),
@@ -240,6 +241,11 @@ describe('Notification Service', () => {
       await NotificationService.deleteNotification(mockId);
 
       expect(mockNotificationDoc.softDelete).toHaveBeenCalled();
+      // Otherwise the people who received it keep an empty row.
+      expect(NotificationRecipient.updateMany).toHaveBeenCalledWith(
+        { notification: { $in: [mockId] } },
+        { is_deleted: true },
+      );
     });
 
     it('should throw error if notification not found', async () => {

@@ -22,7 +22,9 @@ export async function fetchNotificationRecipientsBySelf(query?: {
   const url = `/api/notification-recipient/self?${params.toString()}`;
   const response = await api.get(url);
 
-  return response.data;
+  const result = response.data as TNotificationRecipientsResponse;
+  // Messages deleted before their readers' copies were: nothing to show.
+  return { ...result, data: result.data?.filter((item) => item.notification) };
 }
 
 export async function fetchNotificationRecipientBySelf(
