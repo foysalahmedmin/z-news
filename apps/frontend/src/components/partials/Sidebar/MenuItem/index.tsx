@@ -1,168 +1,67 @@
 "use client";
 
+import { ActiveLink } from "@/components/ui/ActiveLink";
 import Icon from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 import { TCategory } from "@/types/category.type";
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
-import React from "react";
-import SubMenuItem from "./SubMenuItem";
+import React, { useState } from "react";
 
-type Props = {
-  className?: string;
-  item: TCategory;
-  index: number;
-  activeIndexes?: number[];
-  openIndexes: number[];
-  setOpenIndexes: (indexes: number[]) => void;
-};
-
-const Comp: React.FC<{
-  children: React.ReactNode;
-  className?: string;
-  path?: string;
-  onClick?: () => void;
-}> = ({ children, className, path, onClick, ...props }) => {
-  return (
-    <>
-      {path ? (
-        <Link href={path} className={cn("", className)} {...props}>
-          {children}
-        </Link>
-      ) : (
-        <div className={cn("", className)} onClick={onClick} {...props}>
-          {children}
-        </div>
-      )}
-    </>
-  );
-};
-
-const MenuItem: React.FC<Props> = ({
-  index,
-  activeIndexes,
-  openIndexes,
-  setOpenIndexes,
+const MenuItem: React.FC<{ item: TCategory; isChild?: boolean }> = ({
   item,
+  isChild = false,
 }) => {
-  const { name: label, slug, children } = item || {};
-
-  const isActive = index === activeIndexes?.[0];
-  const isOpen = index === openIndexes?.[0];
-
-  const hasChildren = children && children.length > 0;
-
-  const handleToggle = () => {
-    if (isOpen) {
-      setOpenIndexes([]);
-    } else {
-      setOpenIndexes([index]);
-    }
-  };
-
-  const handler = () => {
-    if (hasChildren) {
-      handleToggle();
-    } else {
-      if (!isOpen) setOpenIndexes([index]);
-    }
-  };
+  const [isOpen, setIsOpen] = useState(false);
+  const { name, slug, icon, children } = item;
 
   return (
-    <div>
-      {/* Menu Item */}
-      <Comp
-        path={`/category/${slug}`}
-        onClick={handler}
-        className={cn(
-          "relative flex items-center gap-2 px-2 py-2 lg:gap-3 lg:px-3",
-          {
-            "bg-accent/5": isOpen,
-          },
-        )}
-      >
-        {/* Icon */}
-        <div className="flex flex-shrink-0 items-center justify-center">
-          <div className="flex size-6 items-center justify-center">
-            {item.icon && (
-              <Icon name={item.icon} strokeWidth={1.5} className="size-6" />
-            )}
-          </div>
-        </div>
-        <div
-          className={cn(
-            "bg-accent absolute start-0 top-0 bottom-0 w-1 rounded-e-full opacity-0 duration-300",
-            {
-              "opacity-100": isActive,
-            },
-          )}
-        />
-
-        {/* Content */}
-        <div
-          className={cn(
-            "relative flex flex-1 items-center justify-between tracking-wide",
-            "overflow-hidden whitespace-nowrap opacity-100 transition-opacity duration-500",
-          )}
+    <li>
+      <div className="flex items-center">
+        <ActiveLink
+          href={`/category/${slug}`}
+          className="hover:bg-muted flex min-h-11 flex-1 items-center gap-3 rounded-md px-2"
+          activeClassName="bg-muted font-bold"
         >
-          {/* Label */}
-          <div className="flex flex-1 cursor-pointer items-center gap-2">
-            <span className="flex-1">{label}</span>
-          </div>
-
-          {/* Chevron */}
-          {hasChildren && (
-            <button
-              onClick={(e) => {
-                e.preventDefault(); // Prevent link navigation
-                e.stopPropagation(); // Prevent bubbling to the Link
-                handleToggle();
-              }}
-              className="absolute top-0 right-0 bottom-0 flex items-center"
-              aria-label={isOpen ? "Collapse" : "Expand"}
-            >
-              <ChevronRight
-                className={cn("size-4 transition-transform duration-300", {
-                  "rotate-90": isOpen,
-                })}
-              />
-            </button>
+          {!isChild && (
+            <span className="flex size-6 shrink-0 items-center justify-center">
+              {icon && <Icon name={icon} strokeWidth={1.5} />}
+            </span>
           )}
-        </div>
-      </Comp>
-
-      {/* Children */}
-      {hasChildren && (
-        <div
-          className={cn(
-            "relative grid overflow-hidden pl-2 transition-[grid-template-rows] duration-300 ease-in-out lg:pl-3",
-            isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-          )}
-        >
-          <div
-            className={cn(
-              "min-h-0 space-y-2 overflow-hidden border-s",
-              "origin-top transition-all duration-300 ease-in-out",
-              isOpen
-                ? "visible my-2 min-h-fit scale-y-100 opacity-100 delay-100"
-                : "invisible scale-y-0 opacity-0",
-            )}
+          {name}
+        </ActiveLink>
+        {!!children?.length && (
+          <button
+            type="button"
+            onClick={() => setIsOpen(!isOpen)}
+            aria-expanded={isOpen}
+            aria-label={`${name}: উপবিভাগ`}
+            className="hover:bg-muted flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md"
           >
-            {children.map((child, i) => (
-              <SubMenuItem
-                key={`submenu-${index}-${i}`}
-                item={child}
-                indexes={[index, i]}
-                depth={1}
-                activeIndexes={activeIndexes}
-                openIndexes={openIndexes}
-                setOpenIndexes={setOpenIndexes}
-              />
+            <ChevronRight
+              size={18}
+              className={cn("transition-transform duration-200", {
+                "rotate-90": isOpen,
+              })}
+            />
+          </button>
+        )}
+      </div>
+
+      {!!children?.length && (
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,visibility] duration-200 ease-out",
+            isOpen ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]",
+          )}
+        >
+          <ul className="ms-5 min-h-0 overflow-hidden border-s ps-3">
+            {children.map((child) => (
+              <MenuItem key={child._id} item={child} isChild />
             ))}
-          </div>
+          </ul>
         </div>
       )}
-    </div>
+    </li>
   );
 };
 

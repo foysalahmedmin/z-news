@@ -18,36 +18,29 @@ export const LANGUAGES: Record<string, TLanguage> = {
   },
 };
 
-export type TSocial = {
-  name: string;
-  href: string;
-  icon: string;
-  [key: string]: unknown;
-};
-
 export const SOCIALS = [
   {
     name: "x",
+    label: "এক্স (টুইটার)",
     href: "https://x.com/z-news",
-    icon: "x",
-    color: "#000000", // X (Twitter) black
+    icon: "x-logo",
   },
   {
     name: "facebook",
+    label: "ফেসবুক",
     href: "https://facebook.com/z-news",
     icon: "facebook",
-    color: "#1877F2", // Facebook blue
   },
   {
     name: "instagram",
+    label: "ইনস্টাগ্রাম",
     href: "https://instagram.com/z-news",
     icon: "instagram",
-    color: "#E1306C", // Instagram pink
   },
   {
     name: "linkedin",
+    label: "লিংকডইন",
     href: "https://linkedin.com/in/z-news",
     icon: "linkedin",
-    color: "#0A66C2", // LinkedIn blue
   },
 ];

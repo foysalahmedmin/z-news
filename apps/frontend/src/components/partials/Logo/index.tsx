@@ -1,15 +1,14 @@
-"use client";
-
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
 
-const Logo = ({ className, ...props }) => {
+const Logo = ({ className, ...props }: { className?: string }) => {
   return (
     <Link
       href="/"
+      aria-label="Z-News"
       className={cn(
-        "flex items-center gap-[0.5em] text-base leading-none transition-all duration-300",
+        "flex items-center gap-[0.5em] text-base leading-none font-bold transition-all duration-300",
         className,
       )}
       {...props}
@@ -17,11 +16,11 @@ const Logo = ({ className, ...props }) => {
       <Image
         className="size-[2em] object-contain"
         src="/icon.png"
-        alt="Logo"
-        width={32}
-        height={32}
+        alt=""
+        width={48}
+        height={48}
       />
-      <p className="leading-none text-[1em]">NEWS</p>
+      NEWS
     </Link>
   );
 };

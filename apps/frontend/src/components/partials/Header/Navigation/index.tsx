@@ -10,30 +10,24 @@ type NavigationProps = {
   categories?: TCategory[];
 };
 
-const Navigation: React.FC<NavigationProps> = async ({
-  className,
-  categories,
-}) => {
+const Navigation: React.FC<NavigationProps> = ({ className, categories }) => {
   return (
     <nav
+      aria-label="বিভাগসমূহ"
       className={cn(
-        "bg-card text-card-foreground sticky top-0 z-50 hidden shadow md:block",
+        "bg-card text-card-foreground sticky top-0 z-50 hidden shadow md:block print:hidden",
         className,
       )}
     >
-      <div className="container h-16">
-        <div className="relative flex h-full items-center gap-4">
-          <div className="w-16">
-            <NavigationLogo />
-          </div>
-          <div className="flex flex-1 items-center justify-center">
-            <div className="mx-auto w-19/20">
-              <Categories data={categories} />
-            </div>
-          </div>
-          <div className="flex w-16 items-center justify-end gap-4">
-            <Search />
-          </div>
+      <div className="container flex h-14 items-center gap-4">
+        <div className="w-20">
+          <NavigationLogo />
+        </div>
+        <div className="min-w-0 flex-1">
+          <Categories data={categories} />
+        </div>
+        <div className="flex w-20 items-center justify-end">
+          <Search />
         </div>
       </div>
     </nav>

@@ -3,67 +3,67 @@
 import { ButtonMenu } from "@/components/buttons/ButtonMenu";
 import Logo from "@/components/partials/Logo";
 import Sidebar from "@/components/partials/Sidebar";
-import {
-  Drawer,
-  DrawerBackdrop,
-  DrawerContent,
-} from "@/components/ui/Drawer";
+import { Drawer, DrawerBackdrop, DrawerContent } from "@/components/ui/Drawer";
+import TodayDate from "@/components/ui/TodayDate";
+import { cn } from "@/lib/utils";
 import { TCategory } from "@/types/category.type";
-import { Search } from "lucide-react";
+import { Search, UserRound } from "lucide-react";
 import Link from "next/link";
 import React, { useState } from "react";
-import TodayDate from "@/components/ui/TodayDate";
 
 type HeaderProps = {
   className?: string;
   categories?: TCategory[];
 };
 
-// Main Header Component
 const TopHeader: React.FC<HeaderProps> = ({ className, categories }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
     <>
-      <div className="bg-card text-card-foreground sticky top-0 z-50 overflow-hidden shadow md:static md:z-auto md:shadow-none">
-        <div>
-          <div className="container grid h-full w-full grid-cols-3 items-center justify-between">
-            <div className="flex items-center justify-start gap-4">
-              <ButtonMenu
-                isOpen={isMenuOpen}
-                onClick={() => setIsMenuOpen(true)}
-              />
-              <div className="hidden md:block">
-                <TodayDate />
-              </div>
-            </div>
-            <div className="">
-              <Logo className="text-sm" />
-            </div>
-            <div className="flex items-center justify-end gap-4">
-              {/* <Link
-                className="hidden md:block"
-                href={`/search?published_at_gte=${new Date().toISOString().split("T")[0]}&published_at_lte=${new Date().toISOString().split("T")[0]}`}
-              >
-                <Button
-                  className="foreground"
-                  size={"sm"}
-                  asChild={true}
-                  variant="outline"
-                >
-                  <span>আজকের সংবাদ</span>
-                </Button>
-              </Link> */}
-              <Link href="/search">
-                <Search />
-              </Link>
+      <header
+        className={cn(
+          "bg-card text-card-foreground sticky top-0 z-50 shadow md:static md:z-auto md:shadow-none print:hidden",
+          className,
+        )}
+      >
+        <div className="container grid h-14 grid-cols-[1fr_auto_1fr] items-center md:h-16">
+          <div className="flex items-center gap-2">
+            <ButtonMenu
+              isOpen={isMenuOpen}
+              onClick={() => setIsMenuOpen(true)}
+            />
+            <div className="hidden text-sm md:block">
+              <TodayDate />
             </div>
           </div>
+          <Logo className="text-lg md:text-xl" />
+          <div className="-me-2.5 flex items-center justify-end">
+            <Link
+              href="/search"
+              aria-label="সংবাদ খুঁজুন"
+              className="flex size-11 items-center justify-center"
+            >
+              <Search size={22} />
+            </Link>
+            {/* Signed-out readers are sent to sign-in by src/proxy.ts. */}
+            <Link
+              href="/user"
+              prefetch={false}
+              aria-label="আমার অ্যাকাউন্ট"
+              className="flex size-11 items-center justify-center"
+            >
+              <UserRound size={22} />
+            </Link>
+          </div>
         </div>
-      </div>
+      </header>
       <Drawer isOpen={isMenuOpen} setIsOpen={setIsMenuOpen}>
         <DrawerBackdrop />
-        <DrawerContent className="flex h-screen w-80 max-w-[90vw] flex-col">
+        <DrawerContent
+          aria-label="মেনু"
+          className="flex h-dvh w-80 max-w-[90vw] flex-col"
+        >
           <Sidebar
             categories={categories}
             onClose={() => setIsMenuOpen(false)}
