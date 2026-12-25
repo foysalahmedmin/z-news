@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   // Old addresses, still used by saved links and by e-mails already sent.
   redirects: async () => [
     {
+      source: "/notification",
+      destination: "/user/notifications",
+      permanent: true,
+    },
+    {
       source: "/user/reading-lists/:id",
       destination: "/reading-lists/:id",
       permanent: true,

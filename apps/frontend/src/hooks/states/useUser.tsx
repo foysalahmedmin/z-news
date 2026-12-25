@@ -57,12 +57,14 @@ const useUser = () => {
     setUserState(cookieData);
   };
 
-  const clearUser = () => {
+  /** Signs out on this device, then opens the page at `next`. */
+  const clearUser = async (next: string) => {
     clearAccessToken();
     deleteCookie(COOKIE_KEY);
-    setUserState(null);
     // Revokes the refresh token and clears its httpOnly cookie server-side.
-    signOut().catch(() => {});
+    await signOut().catch(() => {});
+    // A full page load, so that nothing this person loaded stays in memory.
+    window.location.assign(next);
   };
 
   return {

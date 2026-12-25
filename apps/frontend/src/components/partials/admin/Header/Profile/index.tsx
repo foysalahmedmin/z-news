@@ -4,12 +4,12 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator } from "@/co
 import useUser from "@/hooks/states/useUser";
 import { LogOut, User, UserIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import React from "react";
 import { userImageUrl } from "@/utils/userImageUrl";
 
 const Profile: React.FC = () => {
-  const router = useRouter();
+
   const { user, clearUser } = useUser();
   const { image: imageFileName, name, email, role } = user?.info || {};
 
@@ -17,10 +17,7 @@ const Profile: React.FC = () => {
 
   const [isOpen, setIsOpen] = React.useState(false);
 
-  const handleLogout = () => {
-    clearUser();
-    router.replace("/auth/sign-in");
-  };
+  const handleLogout = () => clearUser("/auth/sign-in");
 
   return (
     <>
