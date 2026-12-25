@@ -15,6 +15,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import FileSelectionModal from "@/components/modals/FileSelectionModal";
 import { Button } from "@/components/ui/Button";
+import {
+  FormControl,
+  FormControlError,
+  FormControlLabel,
+} from "@/components/ui/FormControl";
+import {
+  Modal,
+  ModalBackdrop,
+  ModalBody,
+  ModalCloseTrigger,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from "@/components/ui/Modal";
 import usePreference from "@/hooks/states/usePreference";
 import { createFile, fetchFile } from "@/services/file.service";
 import { parseYouTubeUrl } from "@/utils/youtubeUrlUtils";
@@ -52,7 +67,8 @@ const fileSelectBlock = createReactBlockSpec(
       // File will be inserted by the modal handler
       return null;
     },
-    toExternalHTML: () => null,
+    // The exporter needs an element, null makes it throw.
+    toExternalHTML: () => <div />,
   },
 );
 
@@ -111,22 +127,43 @@ const youtubeEmbedBlock = createReactBlockSpec(
         </div>
       );
     },
+    // Reads a saved embed back into the block; without it, opening an article
+    // in the editor and saving it would drop the video.
+    parse: (el) => {
+      if (el.tagName !== "IFRAME") return undefined;
+      const url = el.getAttribute("src") || "";
+      return parseYouTubeUrl(url).id ? { url } : undefined;
+    },
     toExternalHTML: ({ block }) => {
-      const url = (block.props as { url: string }).url;
-      if (!url) return null;
+      const { id } = parseYouTubeUrl((block.props as { url: string }).url);
+      if (!id) return <div />;
 
-      const parsed = parseYouTubeUrl(url);
-      if (!parsed.id) return null;
-
-      const embedUrl = `https://www.youtube.com/embed/${parsed.id}`;
-      return `<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; margin: 1rem 0;">
-        <iframe
-          src="${embedUrl}"
-          style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowfullscreen
-        ></iframe>
-      </div>`;
+      return (
+        <div
+          style={{
+            position: "relative",
+            paddingBottom: "56.25%",
+            height: 0,
+            overflow: "hidden",
+            maxWidth: "100%",
+            margin: "1rem 0",
+          }}
+        >
+          <iframe
+            src={`https://www.youtube.com/embed/${id}`}
+            title="YouTube video"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+            }}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        </div>
+      );
     },
   },
 );
@@ -358,29 +395,23 @@ const RichTextEditor = ({
     [blockNoteEditor],
   );
 
-  const handleYoutubeEmbed = useCallback(() => {
-    if (!youtubeUrl.trim()) {
-      const blocks = blockNoteEditor.document;
-      const youtubeBlocks = blocks.filter(
+  const isYoutubeUrlWrong =
+    !!youtubeUrl.trim() && !parseYouTubeUrl(youtubeUrl).id;
+
+  // An embed left without a link would open the dialog again on the next key.
+  const closeYoutubeModal = useCallback(() => {
+    blockNoteEditor.removeBlocks(
+      blockNoteEditor.document.filter(
         (block) =>
           block.type === "youtubeEmbed" &&
           !(block.props as { url: string }).url,
-      );
-      if (youtubeBlocks.length > 0) {
-        const lastYoutube = youtubeBlocks[youtubeBlocks.length - 1];
-        blockNoteEditor.removeBlocks([lastYoutube]);
-      }
-      setIsYoutubeModalOpen(false);
-      setYoutubeUrl("");
-      return;
-    }
+      ),
+    );
+    setIsYoutubeModalOpen(false);
+    setYoutubeUrl("");
+  }, [blockNoteEditor]);
 
-    const parsed = parseYouTubeUrl(youtubeUrl.trim());
-    if (!parsed.id) {
-      alert("Invalid YouTube URL. Please enter a valid YouTube video URL.");
-      return;
-    }
-
+  const handleYoutubeEmbed = useCallback(() => {
     const blocks = blockNoteEditor.document;
     const youtubeBlocks = blocks.filter(
       (block) =>
@@ -536,7 +567,8 @@ const RichTextEditor = ({
 
   return (
     <>
-      <div className="rounded-md border p-2">
+      {/* On phones the drag handles take no room, so the text gets it. */}
+      <div className="rounded-md border p-2 max-md:p-0 max-md:[&_.bn-editor]:px-3!">
         <BlockNoteView
           // Without a theme the editor follows the device.
           theme={
@@ -597,58 +629,56 @@ const RichTextEditor = ({
         title={`Select ${fileModalType === "all" ? "File" : fileModalType === "image" ? "Image" : "Video"}`}
       />
 
-      {/* YouTube Embed Modal */}
-      {isYoutubeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-background w-full max-w-md rounded-lg border p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <Youtube className="h-5 w-5" />
-              <h3 className="text-lg font-semibold">Embed YouTube Video</h3>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  YouTube URL
-                </label>
-                <input
-                  type="text"
-                  value={youtubeUrl}
-                  onChange={(e) => setYoutubeUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className="w-full rounded-md border px-3 py-2"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      handleYoutubeEmbed();
-                    }
-                  }}
-                />
-                <p className="text-muted-foreground mt-1 text-xs">
-                  Paste a YouTube video URL or video ID
-                </p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setIsYoutubeModalOpen(false);
-                    setYoutubeUrl("");
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleYoutubeEmbed}
-                  disabled={!youtubeUrl.trim()}
-                >
-                  Embed
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        isOpen={isYoutubeModalOpen}
+        setIsOpen={(isOpen) => !isOpen && closeYoutubeModal()}
+      >
+        <ModalBackdrop>
+          <ModalContent size="sm">
+            <ModalHeader>
+              <ModalTitle>Embed a YouTube video</ModalTitle>
+              <ModalCloseTrigger onClick={closeYoutubeModal} />
+            </ModalHeader>
+            <ModalBody>
+              <FormControlLabel htmlFor="youtube-embed">
+                YouTube link
+              </FormControlLabel>
+              <FormControl
+                id="youtube-embed"
+                inputMode="url"
+                value={youtubeUrl}
+                onChange={(e) => setYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=…"
+                aria-invalid={isYoutubeUrlWrong}
+                onKeyDown={(e: React.KeyboardEvent) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  if (!isYoutubeUrlWrong) handleYoutubeEmbed();
+                }}
+              />
+              {isYoutubeUrlWrong && (
+                <FormControlError>This is not a YouTube link.</FormControlError>
+              )}
+            </ModalBody>
+            <ModalFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeYoutubeModal}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleYoutubeEmbed}
+                disabled={!youtubeUrl.trim() || isYoutubeUrlWrong}
+              >
+                Embed
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </ModalBackdrop>
+      </Modal>
     </>
   );
 };
