@@ -177,6 +177,22 @@ describe('Bookmark Routes', () => {
     });
   });
 
+  describe('GET /api/bookmark/reading-list/following', () => {
+    it('should return the followed lists, not a list called "following"', async () => {
+      (BookmarkService.getFollowedReadingLists as jest.Mock).mockResolvedValue([
+        { _id: mockListId, is_public: true },
+      ]);
+
+      const res = await request.get('/api/bookmark/reading-list/following');
+
+      expect(res.status).toBe(httpStatus.OK);
+      expect(BookmarkService.getFollowedReadingLists).toHaveBeenCalledWith(
+        'user123',
+      );
+      expect(BookmarkService.getReadingListById).not.toHaveBeenCalled();
+    });
+  });
+
   describe('GET /api/bookmark/reading-list/:listId', () => {
     it('should return 200 with reading list details', async () => {
       (BookmarkService.getReadingListById as jest.Mock).mockResolvedValue({

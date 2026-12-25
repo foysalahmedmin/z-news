@@ -62,8 +62,28 @@ router.get('/reading-list/my', auth(), BookmarkController.getMyReadingLists);
 // Get public reading lists
 router.get('/reading-list/public', BookmarkController.getPublicReadingLists);
 
-// Get reading list by ID
-router.get('/reading-list/:listId', BookmarkController.getReadingListById);
+// Get the reading lists I follow
+router.get(
+  '/reading-list/following',
+  auth(),
+  BookmarkController.getFollowedReadingLists,
+);
+
+// Get reading list by ID (guests see public lists, owners also their private ones)
+router.get(
+  '/reading-list/:listId',
+  auth(
+    'super-admin',
+    'admin',
+    'editor',
+    'author',
+    'contributor',
+    'subscriber',
+    'user',
+    'guest',
+  ),
+  BookmarkController.getReadingListById,
+);
 
 // Update reading list
 router.patch(

@@ -42,6 +42,7 @@ jest.mock('../bookmark.model', () => ({
     find: jest.fn(),
     findByIdAndUpdate: jest.fn(),
     updateMany: jest.fn(),
+    deleteOne: jest.fn(),
   },
   ReadingList: {
     create: jest.fn(),
@@ -112,6 +113,48 @@ describe('Bookmark Service', () => {
       expect(Bookmark.isAlreadyBookmarked).toHaveBeenCalled();
       expect(Bookmark.create).toHaveBeenCalled();
       expect(result).toBeDefined();
+    });
+
+    it('should clear an earlier, removed bookmark of the same article first', async () => {
+      const calls: string[] = [];
+      (News.findById as jest.Mock).mockResolvedValue({ _id: mockNewsId });
+      (Bookmark.isAlreadyBookmarked as jest.Mock).mockResolvedValue(null);
+      (Bookmark.deleteOne as jest.Mock).mockImplementation(async () => {
+        calls.push('deleteOne');
+      });
+      (Bookmark.create as jest.Mock).mockImplementation(async () => {
+        calls.push('create');
+        return mockBookmark;
+      });
+
+      await BookmarkService.createBookmark(mockUserId, { news: mockNewsId });
+
+      expect(calls).toEqual(['deleteOne', 'create']);
+      expect(Bookmark.deleteOne).toHaveBeenCalledWith({
+        user: mockUserId,
+        news: mockNewsId,
+        is_deleted: true,
+      });
+    });
+
+    it("should not add to someone else's reading list", async () => {
+      (News.findById as jest.Mock).mockResolvedValue({ _id: mockNewsId });
+      (Bookmark.isAlreadyBookmarked as jest.Mock).mockResolvedValue(null);
+      (ReadingList.findOne as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        BookmarkService.createBookmark(mockUserId, {
+          news: mockNewsId,
+          reading_list: new mongoose.Types.ObjectId(mockListId),
+        }),
+      ).rejects.toThrow(
+        new AppError(httpStatus.NOT_FOUND, 'Reading list not found'),
+      );
+      expect(ReadingList.findOne).toHaveBeenCalledWith({
+        _id: new mongoose.Types.ObjectId(mockListId),
+        user: mockUserId,
+      });
+      expect(Bookmark.create).not.toHaveBeenCalled();
     });
 
     it('should throw error if news not found', async () => {
@@ -189,6 +232,26 @@ describe('Bookmark Service', () => {
     });
   });
 
+  describe('moveToReadingList', () => {
+    it('should take a bookmark out of its list with null', async () => {
+      const bookmark = {
+        _id: mockBookmarkId,
+        reading_list: 'list-1' as string | undefined,
+        save: jest.fn(),
+      };
+      (Bookmark.findOne as jest.Mock).mockResolvedValue(bookmark);
+
+      await BookmarkService.moveToReadingList(mockBookmarkId, mockUserId, null);
+
+      expect(bookmark.reading_list).toBeUndefined();
+      expect(bookmark.save).toHaveBeenCalled();
+      expect(ReadingList.findByIdAndUpdate).toHaveBeenCalledTimes(1);
+      expect(ReadingList.findByIdAndUpdate).toHaveBeenCalledWith('list-1', {
+        $pull: { bookmarks: mockBookmarkId },
+      });
+    });
+  });
+
   describe('deleteBookmark', () => {
     it('should delete a bookmark', async () => {
       (Bookmark.findOne as jest.Mock).mockResolvedValue(mockBookmark);
@@ -236,14 +299,29 @@ describe('Bookmark Service', () => {
   describe('getMyReadingLists', () => {
     it('should return user reading lists', async () => {
       (ReadingList.find as jest.Mock).mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          populate: jest.fn().mockResolvedValue([mockReadingList]),
-        }),
+        sort: jest.fn().mockResolvedValue([mockReadingList]),
       });
 
       const result = await BookmarkService.getMyReadingLists(mockUserId);
 
       expect(ReadingList.find).toHaveBeenCalledWith({ user: mockUserId });
+      expect(result).toEqual([mockReadingList]);
+    });
+  });
+
+  describe('getFollowedReadingLists', () => {
+    it('should skip lists that are no longer public', async () => {
+      (ReadingList.find as jest.Mock).mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        populate: jest.fn().mockResolvedValue([mockReadingList]),
+      });
+
+      const result = await BookmarkService.getFollowedReadingLists(mockUserId);
+
+      expect(ReadingList.find).toHaveBeenCalledWith({
+        followers: mockUserId,
+        is_public: true,
+      });
       expect(result).toEqual([mockReadingList]);
     });
   });
@@ -267,6 +345,29 @@ describe('Bookmark Service', () => {
       );
 
       expect(result).toBeDefined();
+    });
+
+    it('should open a private list for its owner only', async () => {
+      (ReadingList.findById as jest.Mock).mockReturnValue({
+        populate: jest.fn().mockReturnValue({
+          populate: jest.fn().mockResolvedValue({
+            ...mockReadingList,
+            user: { _id: new mongoose.Types.ObjectId(mockUserId) },
+          }),
+        }),
+      });
+
+      await expect(
+        BookmarkService.getReadingListById(mockListId, mockUserId),
+      ).resolves.toBeDefined();
+      for (const other of [
+        undefined,
+        new mongoose.Types.ObjectId().toString(),
+      ]) {
+        await expect(
+          BookmarkService.getReadingListById(mockListId, other),
+        ).rejects.toMatchObject({ status: httpStatus.FORBIDDEN });
+      }
     });
 
     it('should throw error if reading list not found', async () => {

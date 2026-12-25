@@ -65,7 +65,7 @@ Update bookmark
 Move bookmark to reading list
 
 - **Auth:** Required (owner only)
-- **Body:** `{ reading_list_id }`
+- **Body:** `{ reading_list_id }`; `null` takes it out of its list
 - **Response:** Updated bookmark
 
 #### DELETE /api/bookmark/:bookmarkId
@@ -90,7 +90,7 @@ Create reading list
 Get my reading lists
 
 - **Auth:** Required
-- **Response:** Array of reading lists with bookmarks
+- **Response:** Array of reading lists; `bookmarks` holds ids only
 
 #### GET /api/bookmark/reading-list/public?limit=20
 
@@ -100,12 +100,19 @@ Get public reading lists
 - **Query:** `limit` (default: 20)
 - **Response:** Array of public reading lists
 
+#### GET /api/bookmark/reading-list/following
+
+Get the public reading lists I follow
+
+- **Auth:** Required
+- **Response:** Array of reading lists with their owner's `name` and `image`
+
 #### GET /api/bookmark/reading-list/:listId
 
 Get reading list by ID
 
 - **Auth:** Public (if public) or Owner
-- **Response:** Reading list with bookmarks
+- **Response:** Reading list whose bookmarks carry the article and `created_at` (no notes or read state)
 
 #### PATCH /api/bookmark/reading-list/:listId
 

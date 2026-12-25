@@ -32,9 +32,12 @@ const moveToReadingListSchema = z.object({
     }),
   }),
   body: z.object({
-    reading_list_id: z.string({
-      required_error: 'Reading list ID is required',
-    }),
+    // null takes the bookmark out of its list
+    reading_list_id: z
+      .string({
+        required_error: 'Reading list ID is required',
+      })
+      .nullable(),
   }),
 });
 

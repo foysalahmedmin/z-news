@@ -1,6 +1,7 @@
 import httpStatus from 'http-status';
 import { Types } from 'mongoose';
 import AppError from '../../builder/app-error';
+import { MAX_PAGE_LIMIT } from '../../builder/app-query-find';
 import { News } from '../news/news.model';
 import { Bookmark, ReadingList } from './bookmark.model';
 import * as BookmarkRepository from './bookmark.repository';
@@ -25,6 +26,24 @@ const createBookmark = async (userId: string, payload: Partial<TBookmark>) => {
   if (existingBookmark) {
     throw new AppError(httpStatus.BAD_REQUEST, 'Article already bookmarked');
   }
+
+  if (payload.reading_list) {
+    const readingList = await ReadingList.findOne({
+      _id: payload.reading_list,
+      user: userId,
+    });
+
+    if (!readingList) {
+      throw new AppError(httpStatus.NOT_FOUND, 'Reading list not found');
+    }
+  }
+
+  // A removed bookmark is only marked deleted, so it still holds the unique { user, news }.
+  await Bookmark.deleteOne({
+    user: userId,
+    news: payload.news,
+    is_deleted: true,
+  });
 
   // Create bookmark
   const bookmark = await Bookmark.create({
@@ -103,11 +122,11 @@ const updateBookmark = async (
     .populate('reading_list', 'name');
 };
 
-// Move bookmark to reading list
+// Move bookmark to a reading list, or out of its list (null)
 const moveToReadingList = async (
   bookmarkId: string,
   userId: string,
-  readingListId: string,
+  readingListId: string | null,
 ) => {
   const bookmark = await Bookmark.findOne({
     _id: bookmarkId,
@@ -119,12 +138,11 @@ const moveToReadingList = async (
   }
 
   // Check if reading list exists and belongs to user
-  const readingList = await ReadingList.findOne({
-    _id: readingListId,
-    user: userId,
-  });
+  const readingList =
+    readingListId &&
+    (await ReadingList.findOne({ _id: readingListId, user: userId }));
 
-  if (!readingList) {
+  if (readingListId && !readingList) {
     throw new AppError(httpStatus.NOT_FOUND, 'Reading list not found');
   }
 
@@ -136,12 +154,15 @@ const moveToReadingList = async (
   }
 
   // Add to new list
-  bookmark.reading_list = readingListId as unknown as Types.ObjectId;
+  bookmark.reading_list = (readingListId ||
+    undefined) as unknown as Types.ObjectId;
   await bookmark.save();
 
-  await ReadingList.findByIdAndUpdate(readingListId, {
-    $addToSet: { bookmarks: bookmark._id },
-  });
+  if (readingListId) {
+    await ReadingList.findByIdAndUpdate(readingListId, {
+      $addToSet: { bookmarks: bookmark._id },
+    });
+  }
 
   return bookmark;
 };
@@ -188,34 +209,22 @@ const createReadingList = async (
 
 // Get my reading lists
 const getMyReadingLists = async (userId: string) => {
-  const lists = await ReadingList.find({ user: userId })
-    .sort({ created_at: -1 })
-    .populate({
-      path: 'bookmarks',
-      populate: {
-        path: 'news',
-        select: 'title slug thumbnail description published_at',
-      },
-    });
-
-  return lists;
+  return await ReadingList.find({ user: userId }).sort({ created_at: -1 });
 };
 
 // Get public reading lists
 const getPublicReadingLists = async (limit: number = 20) => {
-  const lists = await ReadingList.find({ is_public: true })
+  return await ReadingList.find({ is_public: true })
     .sort({ created_at: -1 })
-    .limit(limit)
-    .populate('user', 'name image')
-    .populate({
-      path: 'bookmarks',
-      populate: {
-        path: 'news',
-        select: 'title slug thumbnail description published_at',
-      },
-    });
+    .limit(Math.min(Math.max(limit, 1), MAX_PAGE_LIMIT))
+    .populate('user', 'name image');
+};
 
-  return lists;
+// Get the public lists of others that I follow
+const getFollowedReadingLists = async (userId: string) => {
+  return await ReadingList.find({ followers: userId, is_public: true })
+    .sort({ updated_at: -1 })
+    .populate('user', 'name image');
 };
 
 // Get reading list by ID
@@ -224,10 +233,9 @@ const getReadingListById = async (listId: string, userId?: string) => {
     .populate('user', 'name image')
     .populate({
       path: 'bookmarks',
-      populate: {
-        path: 'news',
-        select: 'title slug thumbnail description published_at category',
-      },
+      // Notes and read state are the owner's business; a public list is open to anyone.
+      select: 'news created_at',
+      populate: BookmarkRepository.BOOKMARK_NEWS,
     });
 
   if (!list) {
@@ -235,7 +243,7 @@ const getReadingListById = async (listId: string, userId?: string) => {
   }
 
   // Check if user has access (owner or public)
-  if (!list.is_public && list.user._id.toString() !== userId) {
+  if (!list.is_public && (!userId || list.user?._id.toString() !== userId)) {
     throw new AppError(
       httpStatus.FORBIDDEN,
       'You do not have access to this reading list',
@@ -344,6 +352,7 @@ export const BookmarkService = {
   createReadingList,
   getMyReadingLists,
   getPublicReadingLists,
+  getFollowedReadingLists,
   getReadingListById,
   updateReadingList,
   deleteReadingList,

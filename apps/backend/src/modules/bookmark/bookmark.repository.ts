@@ -4,6 +4,7 @@
  * Handles ALL direct database interactions for the Bookmark and ReadingList modules.
  */
 
+import { PopulateOptions } from 'mongoose';
 import AppQueryFind from '../../builder/app-query-find';
 import { Bookmark, ReadingList } from './bookmark.model';
 import {
@@ -12,6 +13,17 @@ import {
   TReadingList,
   TReadingListDocument,
 } from './bookmark.type';
+
+/** What lists show of a saved article. */
+export const BOOKMARK_NEWS: PopulateOptions = {
+  path: 'news',
+  select:
+    'title sub_title slug thumbnail youtube description published_at category',
+  populate: [
+    { path: 'thumbnail', select: 'url' },
+    { path: 'category', select: 'name slug' },
+  ],
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BOOKMARK REPOSITORY
@@ -78,6 +90,7 @@ export const findBookmarksPaginated = async (
   meta: { total: number; page: number; limit: number; total_pages: number };
 }> => {
   const BookmarkQuery = new AppQueryFind(Bookmark, query, filterOverride)
+    .populate(BOOKMARK_NEWS)
     .filter()
     .sort()
     .paginate()

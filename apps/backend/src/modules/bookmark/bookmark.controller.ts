@@ -147,6 +147,20 @@ const getPublicReadingLists = catchAsync(async (req, res) => {
   });
 });
 
+// Get the reading lists I follow
+const getFollowedReadingLists = catchAsync(async (req, res) => {
+  const userId = req.user?._id;
+
+  const lists = await BookmarkService.getFollowedReadingLists(userId);
+
+  sendResponse(res, {
+    success: true,
+    status: httpStatus.OK,
+    message: 'Followed reading lists retrieved successfully',
+    data: lists,
+  });
+});
+
 // Get reading list by ID
 const getReadingListById = catchAsync(async (req, res) => {
   const userId = req.user?._id;
@@ -236,6 +250,7 @@ export const BookmarkController = {
   createReadingList,
   getMyReadingLists,
   getPublicReadingLists,
+  getFollowedReadingLists,
   getReadingListById,
   updateReadingList,
   deleteReadingList,
