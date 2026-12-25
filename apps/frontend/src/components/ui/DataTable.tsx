@@ -24,6 +24,8 @@ export type TColumn<T, K extends keyof T = keyof T> = {
   field: K;
   isSortable?: boolean;
   isSearchable?: boolean;
+  /** The fields a search in this column looks at, when it shows several. */
+  searchFields?: (keyof T)[];
   head?: (info: {
     head: TColumn<T, K>;
   }) => React.ReactNode | string | number | null | undefined;
@@ -131,25 +133,20 @@ const useSearching = <T extends Record<string, unknown>>(
       return data;
     }
 
-    const checkIsSearchable = (field: keyof T) => {
-      return columns.some(
-        (column) => column.field === field && column.isSearchable,
-      );
-    };
-
+    const fields = columns
+      .filter((column) => column.isSearchable)
+      .flatMap((column) => column.searchFields ?? [column.field]);
     const searchLower = search.toLowerCase();
 
-    return data.filter((item) => {
-      return Object.entries(item).some(([key, value]) => {
-        if (
+    return data.filter((item) =>
+      fields.some((field) => {
+        const value = item[field];
+        return (
           (typeof value === "string" || typeof value === "number") &&
-          checkIsSearchable(key as keyof T)
-        ) {
-          return value.toString().toLowerCase().includes(searchLower);
-        }
-        return false;
-      });
-    });
+          String(value).toLowerCase().includes(searchLower)
+        );
+      }),
+    );
   }, [data, columns, search, isSearchProcessed]);
 
   return filteredData;

@@ -1,222 +1,131 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import {
-  FormControl,
-  FormControlError,
-  FormControlLabel,
-} from "@/components/ui/FormControl";
-import {
-  Modal,
-  ModalBackdrop,
-  ModalBody,
-  ModalCloseTrigger,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalTitle,
-} from "@/components/ui/Modal";
+import CheckField from "@/components/partials/admin/CheckField";
+import FormField from "@/components/partials/admin/FormField";
+import FormModal from "@/components/partials/admin/FormModal";
+import { FormControl } from "@/components/ui/FormControl";
 import { updateUser } from "@/services/admin-user.service";
-import type { ErrorResponse } from "@/types/response.type";
 import type { TUser } from "@/types/admin-user.type";
+import type { ErrorResponse } from "@/types/response.type";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
-import { Loader2 } from "lucide-react";
-import React from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 
-// Ported from apps/adminpanel's `components/modals/UserEditModal`. Compound
-// `Modal.X` / `FormControl.X` dot-notation swapped for the flat named
-// exports used in apps/frontend's UI kit, and the CRUD service swapped from
-// `user.service` (public, read-only in apps/frontend) to
-// `admin-user.service` (authenticated admin CRUD) — same pattern as the
-// already-ported EventEditModal.
 type UserEditModalProps = {
-  default: Partial<TUser>;
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
-  className?: string;
-  mutationKey?: string[];
+  user?: TUser;
 };
+
+type UserFormValues = Parameters<typeof updateUser>[1];
 
 const UserEditModal: React.FC<UserEditModalProps> = ({
   isOpen,
   setIsOpen,
-  default: user,
-  mutationKey: key = ["users"],
+  user,
 }) => {
   const queryClient = useQueryClient();
+  // The server changes nobody into or out of these two roles.
+  const isAdmin = user?.role === "admin" || user?.role === "super-admin";
 
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm({
-    defaultValues: {
-      name: user?.name || "",
-      email: user?.email || "",
-      status: user?.status || "in-progress",
-      role: user?.role || "user",
-      is_verified: user?.is_verified || false,
-    },
-  });
+  } = useForm<UserFormValues>();
 
-  React.useEffect(() => {
+  useEffect(() => {
+    if (!isOpen || !user) return;
     reset({
-      name: user?.name || "",
-      email: user?.email || "",
-      status: user?.status || "in-progress",
-      role: user?.role || "user",
-      is_verified: user?.is_verified || false,
+      name: user.name,
+      email: user.email,
+      status: user.status || "in-progress",
+      ...(!isAdmin && { role: user.role as UserFormValues["role"] }),
+      is_verified: !!user.is_verified,
     });
-  }, [user, reset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
-  const mutation = useMutation({
-    mutationFn: (data: Parameters<typeof updateUser>[1]) =>
-      updateUser(user._id!, data),
-    onSuccess: (data) => {
-      toast.success(data?.message || "User updated successfully!");
-      queryClient.invalidateQueries({ queryKey: key || [] });
+  const { mutate, isPending } = useMutation({
+    mutationFn: (values: UserFormValues) => updateUser(user!._id, values),
+    onSuccess: () => {
+      toast.success("User saved");
+      queryClient.invalidateQueries({ queryKey: ["users"] });
       setIsOpen(false);
     },
     onError: (error: AxiosError<ErrorResponse>) => {
-      toast.error(error.response?.data?.message || "Failed to update user");
-      console.error("Update User Error:", error);
+      toast.error(
+        error.response?.data?.message || "The user could not be saved",
+      );
     },
   });
 
-  const onSubmit = (data: any) => {
-    const updatedFields = Object.entries(data).reduce<
-      Partial<Parameters<typeof updateUser>[1]>
-    >((acc, [key, value]) => {
-      const fieldKey = key as keyof typeof data;
-
-      // Compare with current user value
-      if (value !== user[fieldKey as keyof TUser]) {
-        (acc as any)[fieldKey] = value;
-      }
-
-      return acc;
-    }, {});
-
-    if (Object.keys(updatedFields).length === 0) {
-      toast.info("No changes detected");
-      return;
-    }
-
-    mutation.mutate(updatedFields);
-  };
-
   return (
-    <Modal isOpen={isOpen} setIsOpen={setIsOpen}>
-      <ModalBackdrop>
-        <ModalContent>
-          <ModalHeader>
-            <ModalTitle>Edit User</ModalTitle>
-            <ModalCloseTrigger />
-          </ModalHeader>
+    <FormModal
+      title="Edit user"
+      label="Save changes"
+      isOpen={isOpen}
+      setIsOpen={setIsOpen}
+      isPending={isPending}
+      onSubmit={handleSubmit((values) => mutate(values))}
+    >
+      <FormField id="name" label="Name *" error={errors.name?.message}>
+        <FormControl
+          id="name"
+          aria-invalid={!!errors.name}
+          {...register("name", {
+            required: "The user needs a name",
+            minLength: { value: 2, message: "Use at least 2 characters" },
+            maxLength: { value: 50, message: "Use at most 50 characters" },
+          })}
+        />
+      </FormField>
 
-          <form onSubmit={handleSubmit(onSubmit)}>
-            <ModalBody className="grid gap-4">
-              <div>
-                <FormControlLabel>Name</FormControlLabel>
-                <FormControl
-                  type="text"
-                  placeholder="User name"
-                  {...register("name", { required: "Name is required" })}
-                />
-                {errors.name && (
-                  <FormControlError>{errors.name.message}</FormControlError>
-                )}
-              </div>
+      <FormField id="email" label="Email *" error={errors.email?.message}>
+        <FormControl
+          type="email"
+          id="email"
+          aria-invalid={!!errors.email}
+          {...register("email", {
+            required: "The user needs an email",
+            pattern: { value: /^\S+@\S+\.\S+$/, message: "Check the address" },
+          })}
+        />
+      </FormField>
 
-              <div>
-                <FormControlLabel>Email</FormControlLabel>
-                <FormControl
-                  type="email"
-                  placeholder="user@example.com"
-                  {...register("email", {
-                    required: "Email is required",
-                    pattern: {
-                      value: /^\S+@\S+$/i,
-                      message: "Invalid email address",
-                    },
-                  })}
-                />
-                {errors.email && (
-                  <FormControlError>{errors.email.message}</FormControlError>
-                )}
-              </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {!isAdmin && (
+          <FormField
+            id="role"
+            label="Role"
+            helper="A new role signs the user out."
+          >
+            <FormControl as="select" id="role" {...register("role")}>
+              <option value="user">User</option>
+              <option value="subscriber">Subscriber</option>
+              <option value="contributor">Contributor</option>
+              <option value="author">Author</option>
+              <option value="editor">Editor</option>
+            </FormControl>
+          </FormField>
+        )}
+        <FormField
+          id="status"
+          label="Account"
+          helper="A blocked user cannot sign in."
+        >
+          <FormControl as="select" id="status" {...register("status")}>
+            <option value="in-progress">Active</option>
+            <option value="blocked">Blocked</option>
+          </FormControl>
+        </FormField>
+      </div>
 
-              <div>
-                <FormControlLabel>Status</FormControlLabel>
-                <FormControl
-                  as="select"
-                  className="border-input bg-card w-full rounded-md border px-3 py-2 text-sm"
-                  {...register("status", { required: "Status is required" })}
-                >
-                  <option value="in-progress">In Progress</option>
-                  <option value="blocked">Blocked</option>
-                </FormControl>
-                {errors.status && (
-                  <FormControlError>{errors.status.message}</FormControlError>
-                )}
-              </div>
-
-              <div>
-                <FormControlLabel>Role</FormControlLabel>
-                <FormControl
-                  as="select"
-                  className="border-input bg-card w-full rounded-md border px-3 py-2 text-sm"
-                  {...register("role", { required: "Role is required" })}
-                >
-                  <option value="user">User</option>
-                  <option value="subscriber">Subscriber</option>
-                  <option value="contributor">Contributor</option>
-                  <option value="author">Author</option>
-                  <option value="editor">Editor</option>
-                </FormControl>
-                {errors.role && (
-                  <FormControlError>{errors.role.message}</FormControlError>
-                )}
-              </div>
-
-              <div>
-                <label className="inline-flex items-center gap-2">
-                  <input
-                    className="accent-accent size-5"
-                    type="checkbox"
-                    id="is_verified"
-                    {...register("is_verified")}
-                  />
-                  <span className="text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                    Verified
-                  </span>
-                </label>
-              </div>
-            </ModalBody>
-
-            <ModalFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Update
-              </Button>
-            </ModalFooter>
-          </form>
-        </ModalContent>
-      </ModalBackdrop>
-    </Modal>
+      <CheckField label="Email verified" field={register("is_verified")} />
+    </FormModal>
   );
 };
 

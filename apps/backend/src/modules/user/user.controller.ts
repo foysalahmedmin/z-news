@@ -47,8 +47,9 @@ export const getUsers = catchAsync(async (req, res) => {
 });
 
 export const updateSelf = catchAsync(async (req, res) => {
-  const files = req.files as Record<string, Express.Multer.File[]>;
-  const image = files.image?.[0]?.filename || '';
+  // Undefined when the request carries JSON instead of a form.
+  const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+  const image = files?.image?.[0]?.filename || '';
 
   const payload = {
     ...req.body,
@@ -67,8 +68,9 @@ export const updateSelf = catchAsync(async (req, res) => {
 export const updateUser = catchAsync(async (req, res) => {
   const { id } = req.params;
 
-  const files = req.files as Record<string, Express.Multer.File[]>;
-  const image = files.image?.[0]?.filename || '';
+  // Undefined when the request carries JSON instead of a form.
+  const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+  const image = files?.image?.[0]?.filename || '';
 
   const payload = {
     ...req.body,

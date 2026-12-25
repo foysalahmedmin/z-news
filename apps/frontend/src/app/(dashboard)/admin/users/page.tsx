@@ -24,13 +24,12 @@ import UsersStatisticsSection from "./_components/UsersStatisticsSection";
 const UsersPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editing, setEditing] = useState<TUser>();
 
-  const [selectedUser, setSelectedUser] = useState<TUser>({} as TUser);
-
-  const onOpenEditModal = (user: TUser) => {
-    setSelectedUser(user);
-    setIsEditModalOpen(true);
+  const openForm = (user: TUser) => {
+    setEditing(user);
+    setIsFormOpen(true);
   };
 
   const delete_mutation = useMutation({
@@ -74,15 +73,15 @@ const UsersPage = () => {
             data={data?.data || []}
             isLoading={isLoading}
             isError={isError}
-            onEdit={onOpenEditModal}
+            onEdit={openForm}
             onDelete={onDelete}
           />
         </CardContent>
       </Card>
       <UserEditModal
-        default={selectedUser}
-        isOpen={isEditModalOpen}
-        setIsOpen={setIsEditModalOpen}
+        isOpen={isFormOpen}
+        setIsOpen={setIsFormOpen}
+        user={editing}
       />
     </div>
   );

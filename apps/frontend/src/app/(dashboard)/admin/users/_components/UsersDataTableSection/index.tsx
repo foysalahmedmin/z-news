@@ -33,6 +33,7 @@ const UsersDataTableSection: React.FC<UsersDataTableSectionProps> = ({
       field: "name",
       isSortable: true,
       isSearchable: true,
+      searchFields: ["name", "email"],
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
           <Avatar name={row.name} image={row.image} size={40} />
