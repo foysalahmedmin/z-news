@@ -387,11 +387,20 @@ export const flagComment = async (
   comment.flagged_count += 1;
 
   // Auto-change status to flagged if threshold reached
-  if (comment.flagged_count >= 5) {
+  const isTakenDown =
+    comment.flagged_count >= 5 && comment.status === 'approved';
+  if (isTakenDown) {
     comment.status = 'flagged';
   }
 
   await comment.save();
+
+  if (isTakenDown && comment.news) {
+    await News.updateOne(
+      { _id: comment.news },
+      { $inc: { 'stats.comments': -1 } },
+    );
+  }
 
   await invalidateCacheByPattern(`${CACHE_PREFIX}:*`);
 
@@ -406,9 +415,15 @@ export const unflagComment = async (comment_id: string, userId: string) => {
     throw new AppError(httpStatus.NOT_FOUND, 'Comment not found');
   }
 
-  comment.flagged_by = comment.flagged_by.filter(
-    (id) => id.toString() !== userId,
-  );
+  const others = comment.flagged_by.filter((id) => id.toString() !== userId);
+  if (others.length === comment.flagged_by.length) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      'You have not flagged this comment',
+    );
+  }
+
+  comment.flagged_by = others;
   comment.flagged_count = Math.max(0, comment.flagged_count - 1);
 
   await comment.save();

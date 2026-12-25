@@ -185,10 +185,8 @@ describe('CommentService.deleteCommentPermanent', () => {
       bypassDeleted: true,
     });
     expect(CommentRepository.deleteById).toHaveBeenCalledWith('id');
-    expect(News.updateOne).toHaveBeenCalledWith(
-      { _id: expect.anything() },
-      { $inc: { 'stats.comments': -1 } },
-    );
+    // It left the count when it went to the recycle bin.
+    expect(News.updateOne).not.toHaveBeenCalled();
   });
 });
 

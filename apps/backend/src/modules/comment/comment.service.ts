@@ -365,12 +365,6 @@ export const deleteCommentPermanent = async (id: string): Promise<void> => {
   }
 
   await CommentRepository.deleteById(id);
-  if (comment.news && comment.status === 'approved') {
-    await News.updateOne(
-      { _id: comment.news },
-      { $inc: { 'stats.comments': -1 } },
-    );
-  }
 };
 
 export const deleteSelfComments = async (
@@ -460,12 +454,6 @@ export const deleteCommentsPermanent = async (
     },
     { bypassDeleted: true },
   );
-
-  for (const c of comments) {
-    if (c.news && c.status === 'approved') {
-      await News.updateOne({ _id: c.news }, { $inc: { 'stats.comments': -1 } });
-    }
-  }
 
   return {
     count: foundIds.length,

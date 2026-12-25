@@ -8,6 +8,7 @@ import httpStatus from 'http-status';
 import { Types } from 'mongoose';
 
 // ── Mock dependencies ─────────────────────────────────────────────────────────
+jest.mock('../../news/news.model', () => ({ News: { updateOne: jest.fn() } }));
 jest.mock('../comment.repository');
 jest.mock('../../reaction/reaction.repository');
 jest.mock('../../../utils/cache.utils', () => ({
@@ -24,6 +25,7 @@ jest.mock('../../badge/badge.service', () => ({
 import * as ReactionRepository from '../../reaction/reaction.repository';
 import { TReactionDocument } from '../../reaction/reaction.type';
 import * as EnhancedCommentService from '../comment-enhanced.service';
+import { News } from '../../news/news.model';
 import * as CommentRepository from '../comment.repository';
 import { TCommentDocument } from '../comment.type';
 
@@ -236,5 +238,27 @@ describe('EnhancedCommentService.flagComment', () => {
 
     expect(comment.flagged_count).toBe(5);
     expect(comment.status).toBe('flagged');
+    expect(News.updateOne).toHaveBeenCalledWith(
+      { _id: comment.news },
+      { $inc: { 'stats.comments': -1 } },
+    );
+  });
+});
+
+describe('EnhancedCommentService.unflagComment', () => {
+  it("should not take off another reader's flag", async () => {
+    const comment = mockCommentDoc({
+      flagged_count: 1,
+      flagged_by: [new Types.ObjectId()] as never,
+    });
+    (CommentRepository.findById as jest.Mock).mockResolvedValue(comment);
+
+    await expect(
+      EnhancedCommentService.unflagComment(
+        comment._id.toString(),
+        new Types.ObjectId().toString(),
+      ),
+    ).rejects.toThrow('You have not flagged this comment');
+    expect(comment.flagged_count).toBe(1);
   });
 });

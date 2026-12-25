@@ -205,7 +205,9 @@ export const updateMany = async (
 export const deleteById = async (
   id: string,
 ): Promise<TCommentDocument | null> => {
-  return await Comment.findByIdAndDelete(id);
+  return await Comment.findByIdAndDelete(id).setOptions({
+    bypassDeleted: true,
+  });
 };
 
 export const deleteMany = async (
