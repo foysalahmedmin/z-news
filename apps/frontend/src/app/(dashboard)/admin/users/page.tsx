@@ -14,13 +14,6 @@ import UserEditModal from "./_components/UserEditModal";
 import UsersDataTableSection from "./_components/UsersDataTableSection";
 import UsersStatisticsSection from "./_components/UsersStatisticsSection";
 
-// Ported from apps/adminpanel's src/pages/(common)/UsersPage/index.tsx.
-// activeBreadcrumbs from useMenu() (Redux) -> handled internally by
-// PageHeader via useAdminMenu()/usePathname(), so not threaded through here
-// (same pattern as apps/frontend's already-ported EventsPage). Also fixed a
-// copy-paste bug from the source: the delete mutation invalidated the
-// "categories" query key instead of "users", so the table never refreshed
-// after a delete.
 const UsersPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
@@ -35,7 +28,7 @@ const UsersPage = () => {
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteUser(_id),
     onSuccess: (data) => {
-      toast.success(data?.message || "User deleted successfully!");
+      toast.success("User moved to the recycle bin");
       queryClient.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
@@ -46,8 +39,8 @@ const UsersPage = () => {
 
   const onDelete = async (user: TUser) => {
     const ok = await confirm({
-      title: "Delete User",
-      message: "Are you sure you want to delete this User?",
+      title: "Delete user",
+      message: `“${user.name}” will be moved to the recycle bin.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

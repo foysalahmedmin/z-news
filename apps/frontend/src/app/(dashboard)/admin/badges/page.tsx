@@ -62,7 +62,7 @@ const BadgesPage = () => {
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteBadge(_id),
     onSuccess: (data) => {
-      toast.success(data?.message || "Badge deleted successfully!");
+      toast.success("Badge deleted");
       queryClient.invalidateQueries({ queryKey: ["badges"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
@@ -78,8 +78,8 @@ const BadgesPage = () => {
 
   const onDelete = async (badge: TBadge) => {
     const ok = await confirm({
-      title: "Delete Badge",
-      message: "Are you sure you want to delete this badge?",
+      title: "Delete badge",
+      message: `“${badge.name}” will be deleted. This cannot be undone.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

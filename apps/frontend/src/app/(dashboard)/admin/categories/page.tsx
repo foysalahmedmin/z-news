@@ -23,9 +23,6 @@ import CategoriesDataTableSection from "./_components/CategoriesDataTableSection
 import CategoriesStatisticsSection from "./_components/CategoriesStatisticsSection";
 import CategoryModal from "./_components/CategoryModal";
 
-// Ported from apps/adminpanel's src/pages/(common)/CategoriesPage/index.tsx.
-// activeBreadcrumbs from useMenu() (Redux) -> handled internally by
-// PageHeader via useAdminMenu()/usePathname(), so not threaded through here.
 const CategoriesPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
@@ -64,7 +61,7 @@ const CategoriesPage = () => {
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteCategory(_id),
     onSuccess: (data) => {
-      toast.success(data?.message || "Category deleted successfully!");
+      toast.success("Category moved to the recycle bin");
       queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
@@ -80,8 +77,8 @@ const CategoriesPage = () => {
 
   const onDelete = async (category: TCategory) => {
     const ok = await confirm({
-      title: "Delete Category",
-      message: "Are you sure you want to delete this category?",
+      title: "Delete category",
+      message: `“${category.name}” will be moved to the recycle bin.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

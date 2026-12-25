@@ -73,7 +73,7 @@ const CategoriesDetailsPage = () => {
   const subcategory_delete_mutation = useMutation({
     mutationFn: (id: string) => deleteCategory(id),
     onSuccess: (data) => {
-      toast.success(data?.message || "Subcategory deleted successfully!");
+      toast.success("Category moved to the recycle bin");
       queryClient.invalidateQueries({ queryKey: ["category"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
@@ -89,8 +89,8 @@ const CategoriesDetailsPage = () => {
 
   const onDelete = async (category: TCategory) => {
     const ok = await confirm({
-      title: "Delete Category",
-      message: "Are you sure you want to delete this category?",
+      title: "Delete category",
+      message: `“${category.name}” will be moved to the recycle bin.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

@@ -31,7 +31,7 @@ const MediaPage = () => {
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteMedia(_id),
     onSuccess: (data) => {
-      toast.success(data?.message || "Media deleted successfully!");
+      toast.success("Media deleted");
       queryClient.invalidateQueries({ queryKey: ["media"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
@@ -46,8 +46,8 @@ const MediaPage = () => {
 
   const onDelete = async (media: TMedia) => {
     const ok = await confirm({
-      title: "Delete Media",
-      message: "Are you sure you want to delete this media item?",
+      title: "Delete media",
+      message: `“${media.title}” will be deleted. This cannot be undone.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

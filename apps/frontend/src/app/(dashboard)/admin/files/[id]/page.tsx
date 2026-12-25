@@ -46,8 +46,8 @@ const FilesViewPage = () => {
     if (!data?.data?._id) return;
 
     const ok = await confirm({
-      title: "Delete File",
-      message: "Are you sure you want to delete this file?",
+      title: "Delete file",
+      message: `“${data.data.name}” will be moved to the recycle bin.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

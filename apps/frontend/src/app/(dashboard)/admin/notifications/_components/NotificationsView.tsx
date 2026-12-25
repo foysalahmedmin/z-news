@@ -58,7 +58,7 @@ const NotificationsView: React.FC = () => {
   const handleDelete = async (item: TNotificationRecipient) => {
     const ok = await confirm({
       title: "Delete notification",
-      message: "Are you sure you want to delete this notification?",
+      message: `“${item.notification?.title}” will be removed from your list.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

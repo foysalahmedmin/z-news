@@ -32,7 +32,7 @@ const FilesPage = () => {
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteFile(_id),
     onSuccess: (data) => {
-      toast.success(data?.message || "File deleted successfully!");
+      toast.success("File moved to the recycle bin");
       queryClient.invalidateQueries({ queryKey: ["files"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
@@ -47,8 +47,8 @@ const FilesPage = () => {
 
   const onDelete = async (file: TFile) => {
     const ok = await confirm({
-      title: "Delete File",
-      message: "Are you sure you want to delete this file?",
+      title: "Delete file",
+      message: `“${file.name}” will be moved to the recycle bin.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

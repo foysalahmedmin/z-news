@@ -83,7 +83,8 @@ const ReactionsView: React.FC = () => {
   const handleDelete = async (item: TReaction) => {
     const ok = await confirm({
       title: "Delete reaction",
-      message: "Are you sure you want to delete this reaction?",
+      message:
+        "The reaction will be removed from the article. This cannot be undone.",
       confirmText: "Delete",
       cancelText: "Cancel",
     });

@@ -20,9 +20,6 @@ import CategoriesStatisticsSection from "./_components/CategoriesStatisticsSecti
 import EventModal from "./_components/EventModal";
 import EventsDataTableSection from "./_components/EventsDataTableSection";
 
-// Ported from apps/adminpanel's src/pages/(common)/EventsPage/index.tsx.
-// activeBreadcrumbs from useMenu() (Redux) -> handled internally by
-// PageHeader via useAdminMenu()/usePathname(), so not threaded through here.
 const EventsPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
@@ -61,7 +58,7 @@ const EventsPage = () => {
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteEvent(_id),
     onSuccess: (data) => {
-      toast.success(data?.message || "Event deleted successfully!");
+      toast.success("Event moved to the recycle bin");
       queryClient.invalidateQueries({ queryKey: ["events"] });
     },
     onError: (error: AxiosError<ErrorResponse>) => {
@@ -77,8 +74,8 @@ const EventsPage = () => {
 
   const onDelete = async (event: TEvent) => {
     const ok = await confirm({
-      title: "Delete Event",
-      message: "Are you sure you want to delete this Event?",
+      title: "Delete event",
+      message: `“${event.name}” will be moved to the recycle bin.`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });
