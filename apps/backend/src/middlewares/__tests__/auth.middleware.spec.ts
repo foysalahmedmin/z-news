@@ -23,7 +23,10 @@ const userId = '507f1f77bcf86cd799439011';
 const tokenFor = (role: string, token_version = 3) =>
   jwt.sign({ _id: userId, role, token_version }, 'test-jwt-access-secret');
 
-const mockUser = (role: string) =>
+const mockUser = (
+  role: string,
+  password_changed_at = new Date(Date.now() - 60_000 * 60),
+) =>
   (User.isUserExist as jest.Mock).mockResolvedValue(
     new User({
       _id: userId,
@@ -31,7 +34,7 @@ const mockUser = (role: string) =>
       email: 't@example.com',
       role,
       token_version: 3,
-      password_changed_at: new Date(Date.now() - 60_000 * 60),
+      password_changed_at,
     }),
   );
 
@@ -68,6 +71,19 @@ describe('auth middleware', () => {
       .get('/')
       .set('Authorization', tokenFor('admin', 2));
     expect(res.status).toBe(403);
+  });
+
+  it('accepts a token issued in the second its password was set (sign-up)', async () => {
+    const token = tokenFor('user');
+    const { iat } = jwt.decode(token) as { iat: number };
+
+    mockUser('user', new Date(iat * 1000 + 900));
+    const res = await appWith(auth()).get('/').set('Authorization', token);
+    expect(res.status).toBe(200);
+
+    mockUser('user', new Date((iat + 1) * 1000));
+    const stale = await appWith(auth()).get('/').set('Authorization', token);
+    expect(stale.status).toBe(403);
   });
 
   it('auth() with no roles allows any authenticated user', async () => {

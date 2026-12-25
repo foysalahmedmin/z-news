@@ -92,13 +92,19 @@ export const refreshToken = catchAsync(async (req, res) => {
 });
 
 export const changePassword = catchAsync(async (req, res) => {
-  const result = await AuthServices.changePassword(req.user, req.body);
+  const { refresh_token, access_token, info } =
+    await AuthServices.changePassword(req.user, req.body);
+
+  res.cookie(COOKIE_NAME, refresh_token, COOKIE_OPTIONS);
 
   sendResponse(res, {
     status: httpStatus.OK,
     success: true,
     message: 'Password is changed successfully!',
-    data: result,
+    data: {
+      token: access_token,
+      info: info,
+    },
   });
 });
 

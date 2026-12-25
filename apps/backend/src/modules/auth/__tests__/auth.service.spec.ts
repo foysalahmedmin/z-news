@@ -273,7 +273,7 @@ describe('AuthService.logout', () => {
 // ─── changePassword ───────────────────────────────────────────────────────────
 
 describe('AuthService.changePassword', () => {
-  it('should update password and return updated user', async () => {
+  it('should update password and return new tokens for this device', async () => {
     const user = mockUserDoc();
     (AuthRepository.findByEmailWithPassword as jest.Mock).mockResolvedValue(
       user,
@@ -293,7 +293,11 @@ describe('AuthService.changePassword', () => {
       'user',
       'hashed_password',
     );
-    expect(result).toBeDefined();
+    expect(result).toEqual({
+      access_token: 'mock_token',
+      refresh_token: 'mock_token',
+      info: expect.objectContaining({ email: 'john@example.com' }),
+    });
   });
 
   it('should throw 403 when current password is wrong', async () => {

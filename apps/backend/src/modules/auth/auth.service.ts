@@ -25,6 +25,7 @@ import {
   TSignin,
   TSignup,
 } from './auth.type';
+import { isPasswordNewer } from '../../utils/is-password-newer';
 import { createToken, verifyToken } from './auth.util';
 
 const client = new OAuth2Client(config.google_client_id);
@@ -220,16 +221,11 @@ export const refreshToken = async (token: string) => {
     );
   }
 
-  if (user.password_changed_at) {
-    const passwordChangedAt = new Date(user.password_changed_at).getTime();
-    const tokenIssuedAt = iat * 1000; // convert seconds → ms
-
-    if (passwordChangedAt > tokenIssuedAt) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        'Password recently changed. Please login again.',
-      );
-    }
+  if (isPasswordNewer(user.password_changed_at, iat)) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      'Password recently changed. Please login again.',
+    );
   }
 
   const jwtPayload = buildJwtPayload(user);
@@ -265,15 +261,20 @@ export const changePassword = async (
     Number(config.bcrypt_salt_rounds),
   );
 
-  const result = await AuthRepository.updatePasswordByEmailAndRole(
+  const updated = await AuthRepository.updatePasswordByEmailAndRole(
     user.email,
     user.role,
     hashedNewPassword,
   );
+  if (!updated) {
+    throw new AppError(httpStatus.NOT_FOUND, 'User not found!');
+  }
 
   await invalidateAuthCache(existing._id.toString());
 
-  return result;
+  // All earlier tokens are void now; this device continues with new ones.
+  const jwtPayload = buildJwtPayload(updated);
+  return { ...createTokenPair(jwtPayload), info: jwtPayload };
 };
 
 // ─── Forget Password ──────────────────────────────────────────────────────────
@@ -339,15 +340,11 @@ export const resetPassword = async (payload: TResetPassword, token: string) => {
     throw new AppError(httpStatus.FORBIDDEN, 'User is blocked!');
   }
 
-  if (user.password_changed_at && typeof decoded.iat === 'number') {
-    const passwordChangedAt = new Date(user.password_changed_at).getTime();
-    const tokenIssuedAt = decoded.iat * 1000;
-    if (passwordChangedAt > tokenIssuedAt) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        'Reset link has already been used. Please request a new one.',
-      );
-    }
+  if (isPasswordNewer(user.password_changed_at, decoded.iat!)) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      'Reset link has already been used. Please request a new one.',
+    );
   }
 
   const hashedPassword = await bcrypt.hash(

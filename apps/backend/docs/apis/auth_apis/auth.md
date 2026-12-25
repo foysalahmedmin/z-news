@@ -87,6 +87,7 @@
       "new_password": "newsecurepassword456"
     }
     ```
+- **Response:** a new `token` and `info`, plus a new refresh cookie. Every other session of the user ends.
 
 ---
 

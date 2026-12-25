@@ -73,7 +73,7 @@ export const updatePasswordByEmailAndRole = async (
       $inc: { token_version: 1 },
     },
     { new: true, runValidators: true },
-  );
+  ).select('+token_version');
 };
 
 export const updatePasswordById = async (

@@ -8,6 +8,7 @@ import { User } from '../modules/user/user.model';
 import { TJwtPayload, TRole } from '../types/jsonwebtoken.type';
 import catchAsync from '../utils/catch-async';
 import { withCache } from '../utils/cache.utils';
+import { isPasswordNewer } from '../utils/is-password-newer';
 
 type TAuthUser = {
   role: TRole;
@@ -72,16 +73,11 @@ export const authenticate = async (
     );
   }
 
-  if (user.password_changed_at) {
-    const passwordChangedAt = new Date(user.password_changed_at).getTime();
-    const tokenIssuedAt = iat * 1000; // convert seconds → ms
-
-    if (passwordChangedAt > tokenIssuedAt) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        'Password recently changed. Please login again.',
-      );
-    }
+  if (isPasswordNewer(user.password_changed_at, iat)) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      'Password recently changed. Please login again.',
+    );
   }
 
   return { decoded: decoded as JwtPayload & TJwtPayload, user };
