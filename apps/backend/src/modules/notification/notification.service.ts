@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 import httpStatus from 'http-status';
 import AppError from '../../builder/app-error';
+import config from '../../config/env';
 import { emitToUser } from '../../config/socket';
 import {
   generateCacheKey,
@@ -88,14 +89,14 @@ export const sendNewsNotification = async (payload: {
         notification: notification._id,
         recipient: admin._id,
         metadata: {
-          url: `/admin/news-requests/${news?._id.toString()}`,
+          url: `/admin/news-articles/${news._id.toString()}`,
           source: 'news-management',
           reference: news._id.toString(),
           actions: [
             {
               title: 'Review',
               type: 'news-view',
-              url: `/news-articles/${news._id.toString()}`,
+              url: `/admin/news-articles/${news._id.toString()}`,
             },
             {
               title: 'Published',
@@ -136,10 +137,17 @@ export const sendNewsNotification = async (payload: {
         }
       }
     }
-    if (type === 'news-request-approval' && news && sender) {
+    if (type === 'news-request-approval' && news?.author && sender) {
+      // `author` is populated above.
+      const author = news.author as unknown as {
+        _id: { toString(): string };
+        email?: string;
+      };
+      const authorId = author._id.toString();
+      const outcome = news.status === 'draft' ? 'returned' : news.status;
       const notificationPayload: TNotification = {
-        title: 'New News Request Response',
-        message: `${sender?.name || 'Admin'} has ${news.status} your news request: "${news.title}"`,
+        title: 'Article review',
+        message: `${sender?.name || 'Admin'} has ${outcome} your article: "${news.title}"`,
         type: 'news-request-approval',
         priority: 'medium',
         channels: ['web', 'push'],
@@ -151,16 +159,16 @@ export const sendNewsNotification = async (payload: {
 
       const recipient = {
         notification: notification._id,
-        recipient: news.author.toString(),
+        recipient: authorId,
         metadata: {
-          url: `/admin/news-requests/${news?._id.toString()}`,
+          url: `/admin/news-articles/${news._id.toString()}`,
           source: 'news-management',
           reference: news._id.toString(),
           actions: [
             {
               title: 'Review',
               type: 'news-view',
-              url: `/news-articles/${news._id.toString()}`,
+              url: `/admin/news-articles/${news._id.toString()}`,
             },
           ],
         },
@@ -182,27 +190,10 @@ export const sendNewsNotification = async (payload: {
         .lean();
 
       // Send to the news author
-      if (result && news.author) {
-        let authorId: string;
-        let authorEmail: string | null = null;
-        if (
-          typeof news.author === 'object' &&
-          news.author !== null &&
-          '_id' in news.author
-        ) {
-          const authorObj = news.author as {
-            _id: { toString(): string };
-            email?: string;
-          };
-          authorId = authorObj._id.toString();
-          authorEmail = authorObj.email ?? null;
-        } else {
-          authorId = String(news.author);
-        }
-
+      if (result) {
         emitToUser(authorId, 'notification-recipient-created', result);
 
-        if (authorEmail) {
+        if (author.email) {
           const profile = await UserProfile.findOne({
             user: authorId,
           }).lean();
@@ -210,10 +201,9 @@ export const sendNewsNotification = async (payload: {
             profile?.notification_preferences?.email_notifications !== false;
           if (emailEnabled) {
             sendEmail({
-              to: authorEmail,
+              to: author.email,
               subject: notificationPayload.title,
-              text: notificationPayload.message,
-              html: `<p>${notificationPayload.message}</p><p><a href="${recipient.metadata.url}">View article</a></p>`,
+              text: `${notificationPayload.message}\n\n${config.adminpanel_url}${recipient.metadata.url}`,
             }).catch((err) =>
               console.error('Failed to send notification email:', err),
             );

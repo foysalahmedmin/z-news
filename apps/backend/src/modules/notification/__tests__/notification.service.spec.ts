@@ -65,6 +65,15 @@ jest.mock('../../../builder/app-query-find', () => {
   }));
 });
 
+jest.mock('../../../utils/send-email', () => ({
+  sendEmail: jest.fn().mockResolvedValue(undefined),
+}));
+
+import { emitToUser } from '../../../config/socket';
+import { sendEmail } from '../../../utils/send-email';
+import { News } from '../../news/news.model';
+import { NotificationRecipient } from '../../notification-recipient/notification-recipient.model';
+import { User } from '../../user/user.model';
 import { Notification } from '../notification.model';
 
 describe('Notification Service', () => {
@@ -101,6 +110,63 @@ describe('Notification Service', () => {
 
       expect(Notification.create).toHaveBeenCalledWith(mockNotification);
       expect(result).toEqual(mockNotification);
+    });
+  });
+
+  describe('sendNewsNotification', () => {
+    it('should tell the author about the review', async () => {
+      const author = {
+        _id: new mongoose.Types.ObjectId(),
+        email: 'author@example.com',
+      };
+      const news = {
+        _id: new mongoose.Types.ObjectId(),
+        title: 'A story',
+        status: 'draft',
+        author,
+      };
+      const lean = (value: unknown) => ({
+        lean: jest.fn().mockResolvedValue(value),
+      });
+      (News.findById as jest.Mock).mockReturnValue({
+        populate: jest.fn().mockReturnValue(lean(news)),
+      });
+      (User.findById as jest.Mock).mockReturnValue(
+        lean({ _id: mockSenderId, name: 'Editor' }),
+      );
+      (Notification.create as jest.Mock).mockResolvedValue(mockNotificationDoc);
+      (NotificationRecipient.create as jest.Mock).mockResolvedValue({
+        _id: 'r1',
+      });
+      (NotificationRecipient.findOne as jest.Mock).mockReturnValue({
+        populate: jest.fn().mockReturnValue(lean({ _id: 'r1' })),
+      });
+      (sendEmail as jest.Mock).mockResolvedValue(undefined);
+
+      await NotificationService.sendNewsNotification({
+        news: news._id.toString(),
+        sender: mockSenderId.toString(),
+        type: 'news-request-approval',
+      });
+
+      const url = `/admin/news-articles/${news._id.toString()}`;
+      expect(NotificationRecipient.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipient: author._id.toString(),
+          metadata: expect.objectContaining({ url }),
+        }),
+      );
+      expect(emitToUser).toHaveBeenCalledWith(
+        author._id.toString(),
+        'notification-recipient-created',
+        { _id: 'r1' },
+      );
+      expect(sendEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'author@example.com',
+          text: expect.stringContaining(url),
+        }),
+      );
     });
   });
 
