@@ -37,7 +37,7 @@ const ReadingListDetails: React.FC<ReadingListDetailsProps> = ({
   const signIn = `/auth/sign-in?redirect=${encodeURIComponent(`/reading-lists/${id}`)}`;
 
   const queryKey = ["reading-list", id];
-  const { data: list, isPending } = useQuery({
+  const { data, error, isPending } = useQuery({
     queryKey,
     queryFn: async () => (await fetchReadingList(id)).data,
     initialData: initialList,
@@ -45,6 +45,10 @@ const ReadingListDetails: React.FC<ReadingListDetailsProps> = ({
     staleTime: 0,
     retry: false,
   });
+  // Deleted or made private meanwhile: don't keep showing the server's copy.
+  const status = (error as { response?: { status: number } } | null)?.response
+    ?.status;
+  const list = status === 404 || status === 403 ? undefined : data;
 
   const isFollowing = !!viewerId && !!list?.followers.includes(viewerId);
 
