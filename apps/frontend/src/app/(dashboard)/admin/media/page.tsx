@@ -4,6 +4,7 @@ import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { FormControl } from "@/components/ui/FormControl";
+import useRole from "@/hooks/states/useRole";
 import useAlert from "@/hooks/ui/useAlert";
 import { deleteMedia, fetchMedia } from "@/services/media.service";
 import type { TMedia } from "@/types/media.type";
@@ -20,6 +21,7 @@ const MediaPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
   const router = useRouter();
+  const { role, isAdmin, isEditorial } = useRole();
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -88,9 +90,11 @@ const MediaPage = () => {
       <PageHeader
         name="Media"
         slot={
-          <Button onClick={onAdd}>
-            <Plus className="size-4" /> Add media
-          </Button>
+          (isEditorial || role === "author") && (
+            <Button onClick={onAdd}>
+              <Plus className="size-4" /> Add media
+            </Button>
+          )
         }
       />
       <Card>
@@ -130,8 +134,8 @@ const MediaPage = () => {
             data={data?.data || []}
             isLoading={isLoading}
             isError={isError}
-            onEdit={onEdit}
-            onDelete={onDelete}
+            onEdit={isEditorial ? onEdit : undefined}
+            onDelete={isAdmin ? onDelete : undefined}
             state={{
               total: data?.meta?.total || 0,
               page,

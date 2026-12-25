@@ -24,8 +24,9 @@ type FilesDataTableSectionProps = {
   data?: TFile[];
   isLoading: boolean;
   isError: boolean;
-  onEdit: (row: TFile) => void;
-  onDelete: (row: TFile) => void;
+  /** Left out when the person may not do that. */
+  onEdit?: (row: TFile) => void;
+  onDelete?: (row: TFile) => void;
   state: TState;
 };
 
@@ -110,7 +111,10 @@ const FilesDataTableSection: React.FC<FilesDataTableSectionProps> = ({
       name: "Actions",
       field: "_id",
       cell: ({ row }) => (
-        <RowActions onEdit={() => onEdit(row)} onDelete={() => onDelete(row)} />
+        <RowActions
+          onEdit={onEdit && (() => onEdit(row))}
+          onDelete={onDelete && (() => onDelete(row))}
+        />
       ),
     },
   ];

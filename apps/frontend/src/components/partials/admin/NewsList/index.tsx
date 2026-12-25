@@ -2,7 +2,7 @@
 
 import Statistics from "@/components/partials/admin/Statistics";
 import { Card, CardContent } from "@/components/ui/Card";
-import useUser from "@/hooks/states/useUser";
+import useRole from "@/hooks/states/useRole";
 import useAlert from "@/hooks/ui/useAlert";
 import { fetchCategoriesTree } from "@/services/admin-category.service";
 import {
@@ -41,10 +41,7 @@ type NewsListProps = {
 const NewsList: React.FC<NewsListProps> = ({ author, initialSearch = "" }) => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
-  const { user } = useUser();
-  const role = user?.info?.role || "";
-  const isAdmin = ["super-admin", "admin"].includes(role);
-  const seesEveryone = isAdmin || role === "editor";
+  const { isAdmin, isEditorial } = useRole();
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -77,7 +74,7 @@ const NewsList: React.FC<NewsListProps> = ({ author, initialSearch = "" }) => {
   const { data: writers } = useQuery({
     queryKey: ["users", "writers"],
     queryFn: () => fetchWritersUsers({ limit: 100 }),
-    enabled: seesEveryone && !author,
+    enabled: isEditorial && !author,
   });
 
   const onDone = (message: string) => {
@@ -91,7 +88,7 @@ const NewsList: React.FC<NewsListProps> = ({ author, initialSearch = "" }) => {
 
   const { mutate: toggleFeatured } = useMutation({
     mutationFn: ({ _id, is_featured, thumbnail }: TNews) =>
-      (seesEveryone ? updateNews : updateSelfNews)(_id, {
+      (isEditorial ? updateNews : updateSelfNews)(_id, {
         is_featured: !is_featured,
         ...(thumbnail?._id && { thumbnail: thumbnail._id }),
       }),
@@ -148,7 +145,7 @@ const NewsList: React.FC<NewsListProps> = ({ author, initialSearch = "" }) => {
               setPage(1);
             }}
             categories={categories?.data || []}
-            authors={seesEveryone && !author ? writers?.data || [] : undefined}
+            authors={isEditorial && !author ? writers?.data || [] : undefined}
           />
           <NewsTable
             data={data?.data}

@@ -19,8 +19,9 @@ type MediaDataTableSectionProps = {
   data?: TMedia[];
   isLoading: boolean;
   isError: boolean;
-  onEdit: (row: TMedia) => void;
-  onDelete: (row: TMedia) => void;
+  /** Left out when the person may not do that. */
+  onEdit?: (row: TMedia) => void;
+  onDelete?: (row: TMedia) => void;
   state: TState;
 };
 
@@ -93,7 +94,10 @@ const MediaDataTableSection: React.FC<MediaDataTableSectionProps> = ({
       name: "Actions",
       field: "_id",
       cell: ({ row }) => (
-        <RowActions onEdit={() => onEdit(row)} onDelete={() => onDelete(row)} />
+        <RowActions
+          onEdit={onEdit && (() => onEdit(row))}
+          onDelete={onDelete && (() => onDelete(row))}
+        />
       ),
     },
   ];

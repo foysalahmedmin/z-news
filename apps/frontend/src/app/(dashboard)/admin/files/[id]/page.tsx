@@ -5,6 +5,7 @@ import PageHeader from "@/components/partials/admin/PageHeader";
 import RecordMissing from "@/components/partials/admin/RecordMissing";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import useRole from "@/hooks/states/useRole";
 import useAlert from "@/hooks/ui/useAlert";
 import { deleteFile, fetchFile } from "@/services/file.service";
 import type { ErrorResponse } from "@/types/response.type";
@@ -31,8 +32,8 @@ const FilesViewPage = () => {
 
   const delete_mutation = useMutation({
     mutationFn: (_id: string) => deleteFile(_id),
-    onSuccess: (data) => {
-      toast.success(data?.message || "File deleted successfully!");
+    onSuccess: () => {
+      toast.success("File moved to the recycle bin");
       queryClient.invalidateQueries({ queryKey: ["files"] });
       router.push("/admin/files");
     },
@@ -62,6 +63,8 @@ const FilesViewPage = () => {
     }
   };
 
+  const { role, userId, isEditorial } = useRole();
+
   if (isLoading) return <Loader />;
 
   if (isError || !data?.data) {
@@ -71,6 +74,8 @@ const FilesViewPage = () => {
   }
 
   const file = data.data;
+  const canChange =
+    isEditorial || (role === "author" && file.author?._id === userId);
 
   const breadcrumbs = [
     { index: 0, name: "Files", path: "/admin/files" },
@@ -83,16 +88,18 @@ const FilesViewPage = () => {
         breadcrumbs={breadcrumbs}
         name="File"
         slot={
-          <>
-            <Button variant="outline" onClick={onDelete} className="danger">
-              <Trash className="size-4" />
-              Delete
-            </Button>
-            <Button onClick={onEdit}>
-              <Edit className="size-4" />
-              Edit
-            </Button>
-          </>
+          canChange && (
+            <>
+              <Button variant="outline" onClick={onDelete} className="danger">
+                <Trash className="size-4" />
+                Delete
+              </Button>
+              <Button onClick={onEdit}>
+                <Edit className="size-4" />
+                Edit
+              </Button>
+            </>
+          )
         }
       />
 

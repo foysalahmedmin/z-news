@@ -12,7 +12,7 @@ import {
   ModalTitle,
 } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import useUser from "@/hooks/states/useUser";
+import useRole from "@/hooks/states/useRole";
 import useDebounce from "@/hooks/utils/useDebounce";
 import { cn } from "@/lib/utils";
 import {
@@ -64,11 +64,8 @@ const FileSelectionModal: React.FC<FileSelectionModalProps> = ({
   onChange,
 }) => {
   const queryClient = useQueryClient();
-  const { user } = useUser();
   // Authors and contributors have a library of their own.
-  const seesEveryone = ["super-admin", "admin", "editor"].includes(
-    user?.info?.role || "",
-  );
+  const { isEditorial } = useRole();
   const uploadRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -89,7 +86,7 @@ const FileSelectionModal: React.FC<FileSelectionModalProps> = ({
   };
   const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery({
     queryKey: ["files", params],
-    queryFn: () => (seesEveryone ? fetchFiles : fetchSelfFiles)(params),
+    queryFn: () => (isEditorial ? fetchFiles : fetchSelfFiles)(params),
     enabled: isOpen,
     placeholderData: keepPreviousData,
   });

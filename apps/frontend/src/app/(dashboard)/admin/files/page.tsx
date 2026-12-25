@@ -4,8 +4,13 @@ import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { FormControl } from "@/components/ui/FormControl";
+import useRole from "@/hooks/states/useRole";
 import useAlert from "@/hooks/ui/useAlert";
-import { deleteFile, fetchFiles } from "@/services/file.service";
+import {
+  deleteFile,
+  fetchFiles,
+  fetchSelfFiles,
+} from "@/services/file.service";
 import type { TFile } from "@/types/file.type";
 import type { ErrorResponse } from "@/types/response.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +26,9 @@ const FilesPage = () => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
   const router = useRouter();
+  // Authors and contributors have a library of their own.
+  const { role, isEditorial } = useRole();
+  const canChange = isEditorial || role === "author";
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -74,7 +82,7 @@ const FilesPage = () => {
       },
     ],
     queryFn: () =>
-      fetchFiles({
+      (isEditorial ? fetchFiles : fetchSelfFiles)({
         page,
         limit,
         sort: sort || "-created_at",
@@ -82,6 +90,7 @@ const FilesPage = () => {
         ...(typeFilter !== "all" && { file_type: typeFilter }),
         ...(statusFilter !== "all" && { status: statusFilter }),
       }),
+    enabled: !!role,
   });
 
   return (
@@ -135,8 +144,8 @@ const FilesPage = () => {
             data={data?.data || []}
             isLoading={isLoading}
             isError={isError}
-            onEdit={onEdit}
-            onDelete={onDelete}
+            onEdit={canChange ? onEdit : undefined}
+            onDelete={canChange ? onDelete : undefined}
             state={{
               total: data?.meta?.total || 0,
               page,

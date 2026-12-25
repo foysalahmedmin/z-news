@@ -5,7 +5,7 @@ import StatusBadge from "@/components/partials/admin/StatusBadge";
 import type { TColumn, TState } from "@/components/ui/DataTable";
 import DataTable from "@/components/ui/DataTable";
 import { Switch } from "@/components/ui/Switch";
-import useUser from "@/hooks/states/useUser";
+import useRole from "@/hooks/states/useRole";
 import type { TNews } from "@/types/admin-news.type";
 import { formatDateEn } from "@/utils/formatDate";
 import { getThumbnail } from "@/utils/getThumbnail";
@@ -28,10 +28,8 @@ const NewsTable: React.FC<NewsTableProps> = ({
   onToggleFeatured,
   state,
 }) => {
-  const { user } = useUser();
-  const role = user?.info?.role || "";
-  const isAdmin = ["super-admin", "admin"].includes(role);
-  const isOwn = (row: TNews) => row.author?._id === user?.info?._id;
+  const { role, userId, isAdmin, isEditorial } = useRole();
+  const isOwn = (row: TNews) => role === "author" && row.author?._id === userId;
 
   const columns: TColumn<TNews>[] = [
     {
@@ -101,8 +99,7 @@ const NewsTable: React.FC<NewsTableProps> = ({
       name: "Actions",
       field: "_id",
       cell: ({ row }) => {
-        const canEdit =
-          isAdmin || role === "editor" || (role === "author" && isOwn(row));
+        const canEdit = isEditorial || isOwn(row);
 
         return (
           <RowActions
@@ -113,11 +110,7 @@ const NewsTable: React.FC<NewsTableProps> = ({
             editUrl={
               canEdit ? `/admin/news-articles/edit/${row._id}` : undefined
             }
-            onDelete={
-              isAdmin || (role === "author" && isOwn(row))
-                ? () => onDelete(row)
-                : undefined
-            }
+            onDelete={isAdmin || isOwn(row) ? () => onDelete(row) : undefined}
           />
         );
       },

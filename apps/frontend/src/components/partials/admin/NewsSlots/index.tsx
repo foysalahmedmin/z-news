@@ -7,14 +7,19 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import type { TColumn } from "@/components/ui/DataTable";
 import DataTable from "@/components/ui/DataTable";
+import useRole from "@/hooks/states/useRole";
 import useAlert from "@/hooks/ui/useAlert";
 import {
   deleteNewsBreak,
+  deleteSelfNewsBreak,
   fetchNewsBreaks,
+  fetchSelfNewsBreaks,
 } from "@/services/admin-news-break.service";
 import {
   deleteNewsHeadline,
+  deleteSelfNewsHeadline,
   fetchNewsHeadlines,
+  fetchSelfNewsHeadlines,
 } from "@/services/admin-news-headline.service";
 import type { TNewsHeadline } from "@/types/admin-news-headline.type";
 import type { ErrorResponse } from "@/types/response.type";
@@ -38,6 +43,8 @@ const KINDS = {
     queryKey: "news-headlines",
     fetch: fetchNewsHeadlines,
     remove: deleteNewsHeadline,
+    fetchOwn: fetchSelfNewsHeadlines,
+    removeOwn: deleteSelfNewsHeadline,
   },
   break: {
     title: "News Break",
@@ -45,17 +52,25 @@ const KINDS = {
     queryKey: "news-breaks",
     fetch: fetchNewsBreaks,
     remove: deleteNewsBreak,
+    fetchOwn: fetchSelfNewsBreaks,
+    removeOwn: deleteSelfNewsBreak,
   },
 };
 
 const titleOf = ({ news }: TNewsHeadline) =>
-  (typeof news === "string" ? news : news?.title) || "–";
+  (typeof news === "string" ? news : news?.title) ||
+  "Article in the recycle bin";
 
-/** The articles shown among the headlines, or as breaking news. */
+/**
+ * The articles shown among the headlines, or as breaking news. An author sees
+ * the entries of their own articles.
+ */
 const NewsSlots: React.FC<{ kind: keyof typeof KINDS }> = ({ kind }) => {
   const queryClient = useQueryClient();
   const confirm = useAlert();
-  const { title, name, queryKey, fetch, remove } = KINDS[kind];
+  const { role, isEditorial } = useRole();
+  const { title, name, queryKey, fetch, remove, fetchOwn, removeOwn } =
+    KINDS[kind];
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -72,17 +87,18 @@ const NewsSlots: React.FC<{ kind: keyof typeof KINDS }> = ({ kind }) => {
   const { data, isLoading, isError } = useQuery({
     queryKey: [queryKey, { sort, search, page, limit }],
     queryFn: () =>
-      fetch({
+      (isEditorial ? fetch : fetchOwn)({
         page,
         limit,
         sort: sort || "-published_at",
         ...(search && { search }),
       }),
+    enabled: !!role,
     placeholderData: keepPreviousData,
   });
 
   const { mutate: removeEntry } = useMutation({
-    mutationFn: remove,
+    mutationFn: isEditorial ? remove : removeOwn,
     onSuccess: () => {
       toast.success(`Removed from the ${name}`);
       queryClient.invalidateQueries({ queryKey: [queryKey] });

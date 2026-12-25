@@ -5,19 +5,23 @@ import FormModal from "@/components/partials/admin/FormModal";
 import type { TSearchItem } from "@/components/partials/admin/SearchList";
 import SearchList from "@/components/partials/admin/SearchList";
 import { FormControl } from "@/components/ui/FormControl";
+import useRole from "@/hooks/states/useRole";
 import useDebounce from "@/hooks/utils/useDebounce";
 import {
   createNewsBreak,
   updateNewsBreak,
+  updateSelfNewsBreak,
 } from "@/services/admin-news-break.service";
 import {
   createNewsHeadline,
   updateNewsHeadline,
+  updateSelfNewsHeadline,
 } from "@/services/admin-news-headline.service";
 import { fetchBulkNews } from "@/services/admin-news.service";
 import type { TNewsHeadline } from "@/types/admin-news-headline.type";
 import { NEWS_HEADLINE_STATUS_OPTIONS } from "@/types/admin-news-headline.type";
 import type { ErrorResponse } from "@/types/response.type";
+import { allowedStatuses } from "@/utils/allowedStatuses";
 import { fromDateInput, toDateInput } from "@/utils/dateInput";
 import {
   keepPreviousData,
@@ -36,12 +40,14 @@ const KINDS = {
     queryKey: "news-headlines",
     create: createNewsHeadline,
     update: updateNewsHeadline,
+    updateOwn: updateSelfNewsHeadline,
   },
   break: {
     name: "breaking news",
     queryKey: "news-breaks",
     create: createNewsBreak,
     update: updateNewsBreak,
+    updateOwn: updateSelfNewsBreak,
   },
 };
 
@@ -71,7 +77,8 @@ const NewsSlotModal: React.FC<NewsSlotModalProps> = ({
   entry,
 }) => {
   const queryClient = useQueryClient();
-  const { name, queryKey, create, update } = KINDS[kind];
+  const { isEditorial } = useRole();
+  const { name, queryKey, create, update, updateOwn } = KINDS[kind];
   const [article, setArticle] = useState<TSearchItem>();
   const [search, setSearch] = useState("");
   const query = useDebounce(search.trim(), 400);
@@ -131,7 +138,10 @@ const NewsSlotModal: React.FC<NewsSlotModalProps> = ({
       };
       const expiry = fromDateInput(expired_at);
       return entry
-        ? update(entry._id, { ...payload, expired_at: expiry ?? null })
+        ? (isEditorial ? update : updateOwn)(entry._id, {
+            ...payload,
+            expired_at: expiry ?? null,
+          })
         : create({ ...payload, expired_at: expiry });
     },
     onSuccess: () => {
@@ -175,14 +185,24 @@ const NewsSlotModal: React.FC<NewsSlotModalProps> = ({
         />
       </FormField>
 
-      <FormField id="status" label="Status">
+      <FormField
+        id="status"
+        label="Status"
+        helper={
+          isEditorial ? undefined : "Pending asks the newsroom to publish it."
+        }
+      >
         <FormControl
           as="select"
           id="status"
           className="capitalize"
           {...register("status")}
         >
-          {NEWS_HEADLINE_STATUS_OPTIONS.map((status) => (
+          {allowedStatuses(
+            NEWS_HEADLINE_STATUS_OPTIONS,
+            isEditorial,
+            entry?.status,
+          ).map((status) => (
             <option key={status} value={status}>
               {status}
             </option>

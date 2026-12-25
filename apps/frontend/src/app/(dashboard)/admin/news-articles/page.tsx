@@ -4,7 +4,7 @@ import NewsList from "@/components/partials/admin/NewsList";
 import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
-import useUser from "@/hooks/states/useUser";
+import useRole from "@/hooks/states/useRole";
 import { Calendar, Columns3, Plus, Table } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -19,7 +19,7 @@ const VIEWS = [
 ] as const;
 
 const NewsArticlesPage = () => {
-  const { user } = useUser();
+  const { role } = useRole();
   // Set by the search box in the admin header.
   const search = useSearchParams().get("search") || "";
   const [view, setView] = useState<(typeof VIEWS)[number]["mode"]>("table");
@@ -51,9 +51,7 @@ const NewsArticlesPage = () => {
               ))}
             </div>
 
-            {["super-admin", "admin", "author"].includes(
-              user?.info?.role || "",
-            ) && (
+            {["super-admin", "admin", "author"].includes(role) && (
               <Link
                 className={buttonVariants()}
                 href="/admin/news-articles/add"
