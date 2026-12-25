@@ -13,6 +13,8 @@ import { TNewsBreak, TNewsBreakDocument } from './news-break.type';
 export const create = async (
   data: Partial<TNewsBreak>,
 ): Promise<TNewsBreak> => {
+  // An article has one entry here: the one removed earlier would block it.
+  await NewsBreak.deleteOne({ news: data.news, is_deleted: true });
   const result = await NewsBreak.create(data);
   return result.toObject();
 };

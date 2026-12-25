@@ -13,6 +13,8 @@ import { TNewsHeadline, TNewsHeadlineDocument } from './news-headline.type';
 export const create = async (
   data: Partial<TNewsHeadline>,
 ): Promise<TNewsHeadline> => {
+  // An article has one entry here: the one removed earlier would block it.
+  await NewsHeadline.deleteOne({ news: data.news, is_deleted: true });
   const result = await NewsHeadline.create(data);
   return result.toObject();
 };
