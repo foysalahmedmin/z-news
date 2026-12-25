@@ -12,7 +12,7 @@ import PageHeader from "@/components/partials/admin/PageHeader";
 // is otherwise only reachable behind apps/frontend's /admin/* middleware.
 const NewsArticleAddPage = () => {
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Add News Article"
         breadcrumbs={[
@@ -22,7 +22,7 @@ const NewsArticleAddPage = () => {
       />
 
       <NewsArticleForm mode="add" />
-    </main>
+    </div>
   );
 };
 

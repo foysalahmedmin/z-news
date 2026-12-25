@@ -1007,7 +1007,7 @@ const BinView = () => {
   };
 
   return (
-    <main className="flex size-full flex-col space-y-6">
+    <div className="flex size-full flex-col space-y-6">
       <PageHeader name="Recycle Bin" />
 
       <section className="flex flex-1 flex-col space-y-4">
@@ -1046,7 +1046,7 @@ const BinView = () => {
 
         {renderActiveTabContent()}
       </section>
-    </main>
+    </div>
   );
 };
 

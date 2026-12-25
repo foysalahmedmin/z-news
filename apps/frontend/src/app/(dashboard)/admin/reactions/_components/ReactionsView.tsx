@@ -172,7 +172,7 @@ const ReactionsView: React.FC = () => {
   };
 
   return (
-    <main className="flex size-full flex-col space-y-6">
+    <div className="flex size-full flex-col space-y-6">
       <PageHeader />
 
       <section className="flex flex-1 flex-col space-y-4">
@@ -409,7 +409,7 @@ const ReactionsView: React.FC = () => {
           setPage={setPage}
         />
       </section>
-    </main>
+    </div>
   );
 };
 

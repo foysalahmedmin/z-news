@@ -79,7 +79,7 @@ const FilesAddPage = () => {
   };
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Add File"
         breadcrumbs={[
@@ -231,7 +231,7 @@ const FilesAddPage = () => {
           </form>
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 };
 

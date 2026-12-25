@@ -20,7 +20,7 @@ const NewsArticleEditPage = () => {
   const router = useRouter();
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Update News Article"
         breadcrumbs={[
@@ -42,7 +42,7 @@ const NewsArticleEditPage = () => {
       />
 
       <NewsArticleForm mode="edit" newsId={id} />
-    </main>
+    </div>
   );
 };
 

@@ -153,7 +153,7 @@ const MediaAddPage = () => {
   const TypeIcon = getMediaTypeIcon(type);
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Add Media"
         breadcrumbs={[
@@ -386,7 +386,7 @@ const MediaAddPage = () => {
         onChange={(value) => setFileId((value as string | null) || null)}
         title="Select Source File"
       />
-    </main>
+    </div>
   );
 };
 

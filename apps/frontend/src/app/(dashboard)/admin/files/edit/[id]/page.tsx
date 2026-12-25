@@ -86,20 +86,20 @@ const FilesEditPage = () => {
 
   if (isLoading) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <PageHeader name="Loading..." />
         <Card>
           <CardContent>
             <p>Loading file...</p>
           </CardContent>
         </Card>
-      </main>
+      </div>
     );
   }
 
   if (!file) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <PageHeader name="File Not Found" />
         <Card>
           <CardContent>
@@ -109,12 +109,12 @@ const FilesEditPage = () => {
             </Button>
           </CardContent>
         </Card>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Edit File"
         breadcrumbs={[
@@ -294,7 +294,7 @@ const FilesEditPage = () => {
           </CardContent>
         </Card>
       </div>
-    </main>
+    </div>
   );
 };
 

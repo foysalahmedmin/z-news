@@ -104,20 +104,20 @@ const MediaEditPage = () => {
 
   if (isLoading) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <PageHeader name="Loading..." />
         <Card>
           <CardContent>
             <p>Loading media...</p>
           </CardContent>
         </Card>
-      </main>
+      </div>
     );
   }
 
   if (!media) {
     return (
-      <main className="space-y-6">
+      <div className="space-y-6">
         <PageHeader name="Media Not Found" />
         <Card>
           <CardContent>
@@ -127,7 +127,7 @@ const MediaEditPage = () => {
             </Button>
           </CardContent>
         </Card>
-      </main>
+      </div>
     );
   }
 
@@ -137,7 +137,7 @@ const MediaEditPage = () => {
     typeof media.uploaded_by === "string" ? null : media.uploaded_by;
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <PageHeader
         name="Edit Media"
         breadcrumbs={[
@@ -326,7 +326,7 @@ const MediaEditPage = () => {
           </CardContent>
         </Card>
       </div>
-    </main>
+    </div>
   );
 };
 
