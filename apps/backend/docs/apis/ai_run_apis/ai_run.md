@@ -8,7 +8,7 @@ A run fetches the sources once. Runs start at the times of the schedule or by ha
 | `running` | The worker is on it |
 | `completed` | Every source was fetched |
 | `partial` | At least one source failed, the rest was fetched |
-| `failed` | The run broke off, see `error` |
+| `failed` | No source could be read or the run broke off, see `error` |
 | `cancelled` | Stopped by a person |
 | `missed` | It could not start within the grace time |
 | `skipped` | The automation was switched off before it started |
