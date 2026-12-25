@@ -48,6 +48,14 @@ export const findOne = async (
 export const findIdsByAuthor = async (author: string) =>
   await News.distinct('_id', { author });
 
+/** Those of the given articles that a reader can open. */
+export const findPublishedIds = async (ids: unknown[]) =>
+  await News.distinct('_id', {
+    _id: { $in: ids },
+    status: 'published',
+    is_deleted: { $ne: true },
+  });
+
 export const findOneLean = async (
   filter: Record<string, unknown>,
   populateFields: TPopulate[] = [],

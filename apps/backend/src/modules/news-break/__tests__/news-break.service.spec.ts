@@ -120,6 +120,27 @@ describe('NewsBreak Service', () => {
     });
   });
 
+  it('gives readers only entries whose article is published', async () => {
+    (NewsBreakRepository.findNewsIds as jest.Mock).mockResolvedValue([
+      mockNewsId,
+      'draft',
+    ]);
+    (NewsRepository.findPublishedIds as jest.Mock).mockResolvedValue([
+      mockNewsId,
+    ]);
+
+    await NewsBreakService.getPublicNewsBreaks({ page: 1 });
+
+    expect(NewsBreakRepository.findPaginated).toHaveBeenCalledWith(
+      { page: 1 },
+      expect.objectContaining({
+        status: 'published',
+        $and: [{ news: { $in: [mockNewsId] } }],
+      }),
+      true,
+    );
+  });
+
   describe('an author', () => {
     const author: TJwtPayload = { ...mockUser, role: 'author' };
     const own = { news: { $in: [mockNewsId] } };

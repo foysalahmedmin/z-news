@@ -94,7 +94,17 @@ export const getPublicNewsBreaks = async (
       status: 'published',
     };
 
-    const result = await NewsBreakRepository.findPaginated(rest, filter, true);
+    // Not every entry has an article a reader can open: it may be deleted, or
+    // still wait for review.
+    const news = await NewsRepository.findPublishedIds(
+      await NewsBreakRepository.findNewsIds(filter),
+    );
+
+    const result = await NewsBreakRepository.findPaginated(
+      rest,
+      { ...filter, $and: [{ news: { $in: news } }] },
+      true,
+    );
     return result;
   });
 };

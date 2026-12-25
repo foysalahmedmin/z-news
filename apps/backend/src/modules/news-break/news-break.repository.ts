@@ -46,6 +46,9 @@ export const findManyByIds = async (
   return await NewsBreak.find({ _id: { $in: ids }, ...filter }).lean();
 };
 
+export const findNewsIds = async (filter: Record<string, unknown>) =>
+  await NewsBreak.distinct('news', { ...filter, is_deleted: { $ne: true } });
+
 // ─── Paginated Lists ─────────────────────────────────────────────────────────
 
 export const findPaginated = async (
