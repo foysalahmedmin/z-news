@@ -104,9 +104,9 @@ export const updateSelf = async (
     }
   }
 
-  if (payload?.image !== data.image && data.image) {
+  // Only a newly uploaded picture replaces the old one.
+  if (payload.image && data.image) {
     deleteFiles(data.image, 'uploads/users');
-    payload.image = payload.image || '';
   }
 
   const result = await UserRepository.updateById(user._id, payload);

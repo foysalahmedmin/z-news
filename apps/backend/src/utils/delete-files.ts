@@ -13,8 +13,9 @@ export const deleteFiles = async (
   for (const filePath of paths) {
     if (!filePath) continue;
 
+    // Inside a folder only bare file names count, so no value can leave it.
     const fullPath = folder
-      ? path.resolve(folder, filePath)
+      ? path.resolve(folder, path.basename(filePath))
       : path.resolve(filePath);
 
     try {

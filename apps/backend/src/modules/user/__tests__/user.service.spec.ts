@@ -160,6 +160,24 @@ describe('UserService.updateSelf', () => {
     expect(result.name).toBe('Jane Doe');
   });
 
+  it('should keep the picture unless a new one is uploaded', async () => {
+    const { deleteFiles } = jest.requireMock('../../../utils/delete-files');
+    (UserRepository.findByIdLean as jest.Mock).mockResolvedValue({
+      ...mockUser(),
+      image: 'old.png',
+    });
+
+    await UserService.updateSelf(mockJwtPayload(), { name: 'Jane Doe' });
+    expect(deleteFiles).not.toHaveBeenCalled();
+    expect(UserRepository.updateById).toHaveBeenLastCalledWith(
+      '507f1f77bcf86cd799439011',
+      { name: 'Jane Doe' },
+    );
+
+    await UserService.updateSelf(mockJwtPayload(), { image: 'new.png' });
+    expect(deleteFiles).toHaveBeenCalledWith('old.png', 'uploads/users');
+  });
+
   it('should throw 404 when authenticated user not found', async () => {
     (UserRepository.findByIdLean as jest.Mock).mockResolvedValue(null);
 

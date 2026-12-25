@@ -26,7 +26,6 @@ export const updateSelfValidationSchema = z.object({
       .max(50, 'Name cannot exceed 50 characters')
       .optional(),
     email: z.string().email('Invalid email format').optional(),
-    image: z.string().optional(),
   }),
 });
 
