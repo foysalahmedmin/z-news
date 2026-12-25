@@ -8,14 +8,8 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { FormControl, FormControlLabel } from "@/components/ui/FormControl";
 import useAlert from "@/hooks/ui/useAlert";
 import { fetchTemplates } from "@/services/template.service";
+import { templateToHtml } from "@/utils/templateHtml";
 import type { NewsFormData } from "../schema";
-
-// The editor works with HTML; a template holds BlockNote blocks.
-const toHtml = async (structure: unknown): Promise<string> => {
-  if (!Array.isArray(structure) || structure.length === 0) return "";
-  const { BlockNoteEditor } = await import("@blocknote/core");
-  return BlockNoteEditor.create().blocksToHTMLLossy(structure);
-};
 
 const TemplateSelector = () => {
   const confirm = useAlert();
@@ -23,7 +17,7 @@ const TemplateSelector = () => {
 
   const { data } = useQuery({
     queryKey: ["templates", { is_active: true }],
-    queryFn: () => fetchTemplates({ is_active: true, limit: 100 }),
+    queryFn: () => fetchTemplates({ is_active: true }),
   });
   const templates = data?.data || [];
 
@@ -31,9 +25,9 @@ const TemplateSelector = () => {
     const template = templates.find((t) => t._id === id);
     if (!template) return;
 
-    const html = await toHtml(template.structure).catch(() => "");
+    const html = await templateToHtml(template.structure).catch(() => "");
     if (!html) {
-      toast.error(`“${template.name}” has no content blocks to insert`);
+      toast.error(`“${template.name}” is empty`);
       return;
     }
 

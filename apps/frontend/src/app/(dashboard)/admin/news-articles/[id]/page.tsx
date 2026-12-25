@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 
 import PageHeader from "@/components/partials/admin/PageHeader";
 import Loader from "@/components/partials/admin/Loader";
+import RecordMissing from "@/components/partials/admin/RecordMissing";
 import { buttonVariants } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import {
@@ -42,17 +43,11 @@ const NewsArticleDetailsPage = () => {
 
   if (error || !newsData?.data) {
     return (
-      <div role="alert" className="space-y-4 py-16 text-center">
-        <p className="text-muted-foreground">
-          This article could not be opened. It may have been deleted.
-        </p>
-        <Link
-          href="/admin/news-articles"
-          className={buttonVariants({ variant: "outline" })}
-        >
-          All articles
-        </Link>
-      </div>
+      <RecordMissing
+        name="article"
+        listUrl="/admin/news-articles"
+        listLabel="All articles"
+      />
     );
   }
 

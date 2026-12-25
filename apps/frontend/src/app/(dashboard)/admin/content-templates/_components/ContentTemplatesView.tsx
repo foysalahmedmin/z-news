@@ -26,7 +26,7 @@ const ContentTemplatesView = () => {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["templates"],
-    queryFn: () => fetchTemplates({ limit: 100 }),
+    queryFn: () => fetchTemplates(),
   });
 
   const deleteMutation = useMutation({
@@ -105,8 +105,8 @@ const ContentTemplatesView = () => {
             href="/admin/content-templates/add"
             className={buttonVariants()}
           >
-            <Plus className="h-4 w-4" />
-            Add Template
+            <Plus className="size-4" />
+            Add template
           </Link>
         }
       />
