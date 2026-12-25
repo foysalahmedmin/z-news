@@ -191,6 +191,40 @@ describe('News Service', () => {
     });
   });
 
+  describe('getPublicBulkNews', () => {
+    const list = (query: Record<string, unknown>) => {
+      (NewsRepository.findPublicPaginated as jest.Mock).mockResolvedValue({
+        data: [mockNews, { ...mockNews, description: 'Written by hand' }],
+        meta: { total: 2, page: 1, limit: 20 },
+      });
+      return NewsService.getPublicBulkNews(query);
+    };
+
+    it('should filter by calendar days in Bangladesh', async () => {
+      await list({
+        published_at_gte: '2026-12-18',
+        published_at_lte: '2026-12-25',
+      });
+
+      expect(NewsRepository.findPublicPaginated).toHaveBeenCalledWith(
+        {},
+        {
+          published_at: {
+            $gte: new Date('2026-12-18T00:00:00.000+06:00'),
+            $lte: new Date('2026-12-25T23:59:59.999+06:00'),
+          },
+        },
+        expect.anything(),
+      );
+    });
+
+    it('should reject an invalid date', async () => {
+      await expect(list({ published_at: 'yesterday' })).rejects.toThrow(
+        'Invalid date',
+      );
+    });
+  });
+
   describe('deleteNews', () => {
     it('should soft delete a news article', async () => {
       (NewsRepository.findById as jest.Mock).mockResolvedValue(mockNewsDoc);

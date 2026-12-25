@@ -317,6 +317,19 @@ export const getNews = async (
   return (await withEngagement([news]))[0];
 };
 
+const DAY = 24 * 60 * 60 * 1000;
+const BD_OFFSET = 6 * 60 * 60 * 1000;
+
+// First and last moment of a calendar day in Bangladesh (UTC+6), wherever the server runs.
+const dayRange = (value: unknown) => {
+  const time = new Date(value as string).getTime();
+  if (Number.isNaN(time)) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'Invalid date');
+  }
+  const start = Math.floor((time + BD_OFFSET) / DAY) * DAY - BD_OFFSET;
+  return { $gte: new Date(start), $lte: new Date(start + DAY - 1) };
+};
+
 // Turns the category/date/news_ne params into server-side filters; the remaining params
 // go to the query builder, which only applies the filter fields each endpoint allows.
 const splitListQuery = async (
@@ -344,28 +357,14 @@ const splitListQuery = async (
   }
 
   if (published_at) {
-    const start = new Date(published_at as string);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(published_at as string);
-    end.setHours(23, 59, 59, 999);
-    filter.published_at = { $gte: start, $lte: end };
+    filter.published_at = dayRange(published_at);
   } else if (published_at_gte || published_at_lte) {
-    const range: Record<string, Date> = {};
-    if (published_at_gte) {
-      const start = new Date(published_at_gte as string);
-      start.setHours(0, 0, 0, 0);
-      range.$gte = start;
-    }
-    if (published_at_lte) {
-      const end = new Date(published_at_lte as string);
-      end.setHours(23, 59, 59, 999);
-      range.$lte = end;
-    }
-    filter.published_at = range;
+    filter.published_at = {
+      ...(published_at_gte ? { $gte: dayRange(published_at_gte).$gte } : {}),
+      ...(published_at_lte ? { $lte: dayRange(published_at_lte).$lte } : {}),
+    };
   } else if (date) {
-    const end = new Date(date as string);
-    end.setHours(23, 59, 59, 999);
-    filter.published_at = { $lte: end };
+    filter.published_at = { $lte: dayRange(date).$lte };
   } else if (upToNow) {
     filter.published_at = { $lte: new Date() };
   }
