@@ -48,6 +48,7 @@ const ActiveLink = forwardRef<HTMLAnchorElement, ActiveLinkProps>(
     return (
       <Link
         href={href || ""}
+        aria-current={isActive ? "page" : undefined}
         className={cn(className, {
           [cn("text-primary", activeClassName)]: isActive,
         })}

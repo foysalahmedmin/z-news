@@ -26,7 +26,7 @@ export const Switch: React.FC<SwitchProps> = ({
           onChange={(e) => onChange?.(e.target.checked)}
           className="peer sr-only"
         />
-        <div className="bg-muted-foreground/50 peer-checked:bg-accent peer-focus:ring-accent h-6 w-11 rounded-full transition-colors peer-focus:ring-1" />
+        <div className="bg-muted-foreground/50 peer-checked:bg-accent peer-focus-visible:ring-accent ring-offset-background h-6 w-11 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-disabled:opacity-50" />
         <div className="bg-card absolute top-0.5 left-0.5 h-5 w-5 transform rounded-full shadow-md transition-transform peer-checked:translate-x-5" />
       </div>
       {label && <span className="text-sm">{label}</span>}

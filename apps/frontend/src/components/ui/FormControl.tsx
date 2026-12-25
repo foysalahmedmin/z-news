@@ -33,9 +33,10 @@ const formControlVariants = cva(
         none: "",
       },
       size: {
-        default: "h-10 px-4 text-sm file:text-sm",
-        sm: "h-8 px-3 text-xs file:text-xs",
-        md: "h-10 px-4 text-sm file:text-sm",
+        // 16px on phones: iOS zooms the page into any smaller input.
+        default: "h-11 px-4 text-base file:text-sm md:h-10 md:text-sm",
+        sm: "h-10 px-3 text-base file:text-xs md:h-8 md:text-xs",
+        md: "h-11 px-4 text-base file:text-sm md:h-10 md:text-sm",
         lg: "h-12 px-6 text-base file:text-base",
         none: "",
       },
@@ -71,6 +72,7 @@ const FormControlRoot: React.FC<FormControlProps> = ({
       data-as={as}
       disabled={disabled || isLoading}
       className={cn(formControlVariants({ variant, size, className }), {
+        "select-arrow pe-9": as === "select" && !props.multiple,
         [cn("loading", loadingClassName)]: isLoading,
       })}
       {...props}
@@ -93,7 +95,13 @@ const FormControlLabel: React.FC<ComponentProps<"label">> = ({
 const FormControlError: React.FC<ComponentProps<"div">> = ({
   className,
   ...props
-}) => <div className={cn("mt-1 text-sm text-red-500", className)} {...props} />;
+}) => (
+  <div
+    role="alert"
+    className={cn("mt-1 text-sm text-red-700 dark:text-red-400", className)}
+    {...props}
+  />
+);
 
 // FormControl Helper Component
 const FormControlHelper: React.FC<ComponentProps<"div">> = ({

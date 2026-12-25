@@ -27,7 +27,7 @@ const dropdownVariants = cva("relative", {
 const dropdownContentVariants = cva("absolute z-30 shadow", {
   variants: {
     variant: {
-      default: "border border-gray-200 bg-card rounded-lg p-1",
+      default: "border bg-card rounded-lg p-1",
       none: "",
     },
     side: {
@@ -130,6 +130,7 @@ const DropdownContent: React.FC<DropdownContentProps> = ({
           "invisible scale-95 opacity-0": !isOpen,
         },
       )}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
       {...props}
     >
       {children}
@@ -150,7 +151,7 @@ const DropdownItem: React.FC<ComponentProps<"button">> = ({
   return (
     <button
       className={cn(
-        "w-full rounded-md px-4 py-2 text-left text-sm hover:bg-gray-100 focus:bg-gray-100 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        "hover:bg-muted w-full cursor-pointer rounded-md px-4 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       disabled={disabled}
@@ -169,7 +170,7 @@ const DropdownItem: React.FC<ComponentProps<"button">> = ({
 const DropdownSeparator: React.FC<ComponentProps<"div">> = ({
   className,
   ...props
-}) => <div className={cn("my-1 h-px bg-gray-200", className)} {...props} />;
+}) => <div className={cn("bg-border my-1 h-px", className)} {...props} />;
 
 // Dropdown Label Component
 const DropdownLabel: React.FC<ComponentProps<"div">> = ({

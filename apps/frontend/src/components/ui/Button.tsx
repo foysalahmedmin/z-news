@@ -18,7 +18,7 @@ type BaseProps<T extends ElementType = SupportedElements> = {
 } & ComponentProps<T>;
 
 const buttonVariants = cva(
-  "button animate-pop relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-none border border-transparent text-base leading-tight whitespace-nowrap transition-all duration-300 ease-in-out active:scale-95 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+  "button relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-none border border-transparent text-base leading-tight whitespace-nowrap transition duration-200 ease-out active:scale-98 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -26,15 +26,15 @@ const buttonVariants = cva(
           "bg-accent text-accent-foreground hover:bg-foreground hover:text-background",
         gradient:
           "bg-gradient-to-r from-primary to-secondary text-white border-transparent",
-        outline: "border border-accent text-accent bg-transparent",
-        ghost:
-          "bg-transparent text-accent hover:bg-accent/10 hover:text-accent-foreground",
-        link: "text-blue-500 hover:text-blue-700 underline",
+        outline:
+          "border border-accent text-accent bg-transparent hover:bg-accent/10",
+        ghost: "bg-transparent text-accent hover:bg-accent/10",
+        link: "text-blue-700 hover:text-blue-900 underline dark:text-blue-400 dark:hover:text-blue-300",
         none: "",
       },
       size: {
         default: "h-10 px-4 text-sm",
-        sm: "h-8 px-3 text-xs",
+        sm: "h-8 px-3 text-xs pointer-coarse:h-10",
         md: "h-10 px-4 text-sm",
         lg: "h-12 px-6 text-base",
         none: "",
