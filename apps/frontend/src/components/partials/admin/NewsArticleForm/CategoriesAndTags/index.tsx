@@ -12,20 +12,12 @@ import {
 } from "@/components/ui/FormControl";
 import { fetchCategoriesTree } from "@/services/admin-category.service";
 import { fetchEvents } from "@/services/admin-event.service";
-import type { TCategory } from "@/types/admin-category.type";
+import { flattenCategories } from "@/utils/flattenCategories";
 import AdditionalCategoriesInput from "../AdditionalCategoriesInput";
 import type { NewsFormData } from "../schema";
 import TagsInput from "../TagsInput";
 
-export type TCategoryOption = { _id: string; name: string; depth: number };
-
 const LAYOUTS = ["default", "standard", "featured", "minimal"] as const;
-
-const flatten = (categories: TCategory[] = [], depth = 0): TCategoryOption[] =>
-  categories.flatMap(({ _id, name, children }) => [
-    { _id, name, depth },
-    ...flatten(children, depth + 1),
-  ]);
 
 const CategoriesAndTags = () => {
   const {
@@ -46,7 +38,7 @@ const CategoriesAndTags = () => {
     queryFn: () =>
       fetchCategoriesTree({ sort: "sequence", limit: 100, status: "active" }),
   });
-  const options = flatten(categories?.data);
+  const options = flattenCategories(categories?.data);
 
   return (
     <Card>

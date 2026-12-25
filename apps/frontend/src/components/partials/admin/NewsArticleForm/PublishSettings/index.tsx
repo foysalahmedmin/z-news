@@ -11,6 +11,7 @@ import {
   FormControlLabel,
 } from "@/components/ui/FormControl";
 import { Switch } from "@/components/ui/Switch";
+import { toDateInput } from "@/utils/dateInput";
 import type { NewsFormData } from "../schema";
 
 const STATUSES = [
@@ -35,14 +36,6 @@ type TDateField =
   | "break_published_at"
   | "break_expired_at";
 
-/** The value of a `datetime-local` input, in the editor's own time zone. */
-const toInputValue = (date?: Date) =>
-  date
-    ? new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-        .toISOString()
-        .slice(0, 16)
-    : "";
-
 const DateField = ({
   name,
   label,
@@ -61,8 +54,8 @@ const DateField = ({
       <FormControl
         type="datetime-local"
         id={name}
-        min={after && toInputValue(watch(after))}
-        value={toInputValue(watch(name))}
+        min={after && toDateInput(watch(after))}
+        value={toDateInput(watch(name))}
         onChange={(e) =>
           setValue(
             name,

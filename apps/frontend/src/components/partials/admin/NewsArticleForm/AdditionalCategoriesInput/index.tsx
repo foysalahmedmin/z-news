@@ -8,7 +8,7 @@ import {
   DropdownContent,
   DropdownTrigger,
 } from "@/components/ui/Dropdown";
-import type { TCategoryOption } from "../CategoriesAndTags";
+import type { TCategoryOption } from "@/utils/flattenCategories";
 import RemovableTag from "../RemovableTag";
 import type { NewsFormData } from "../schema";
 
