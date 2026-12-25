@@ -11,6 +11,8 @@ import {
   FormControlLabel,
 } from "@/components/ui/FormControl";
 import { Switch } from "@/components/ui/Switch";
+import useRole from "@/hooks/states/useRole";
+import { allowedStatuses } from "@/utils/allowedStatuses";
 import { toDateInput } from "@/utils/dateInput";
 import type { NewsFormData } from "../schema";
 
@@ -100,7 +102,8 @@ const SwitchRow = ({
 
 /** Status and dates of the article's own entry in the headlines or breaks. */
 const Placement = ({ kind }: { kind: "headline" | "break" }) => {
-  const { register } = useFormContext<NewsFormData>();
+  const { register, watch } = useFormContext<NewsFormData>();
+  const { isEditorial } = useRole();
 
   return (
     <div className="bg-muted/50 mt-3 grid gap-4 rounded-md p-4 md:grid-cols-3">
@@ -112,7 +115,11 @@ const Placement = ({ kind }: { kind: "headline" | "break" }) => {
           className="capitalize"
           {...register(`${kind}_status`)}
         >
-          {PLACEMENT_STATUSES.map((status) => (
+          {allowedStatuses(
+            PLACEMENT_STATUSES,
+            isEditorial,
+            watch(`${kind}_status`),
+          ).map((status) => (
             <option key={status} value={status}>
               {status}
             </option>
@@ -131,6 +138,7 @@ const Placement = ({ kind }: { kind: "headline" | "break" }) => {
 
 const PublishSettings: React.FC = () => {
   const { setValue, watch } = useFormContext<NewsFormData>();
+  const { isEditorial } = useRole();
   const status = watch("status");
 
   return (
@@ -142,7 +150,7 @@ const PublishSettings: React.FC = () => {
         <div>
           <ChoiceField
             label="Status"
-            options={STATUSES}
+            options={allowedStatuses(STATUSES, isEditorial, status)}
             value={status}
             onChange={(value) =>
               setValue("status", value, { shouldDirty: true })
@@ -151,6 +159,11 @@ const PublishSettings: React.FC = () => {
           {status === "scheduled" && (
             <FormControlHelper>
               Goes live by itself on the publish date.
+            </FormControlHelper>
+          )}
+          {!isEditorial && (
+            <FormControlHelper>
+              Pending sends it to the newsroom, who publish it.
             </FormControlHelper>
           )}
         </div>
@@ -165,11 +178,13 @@ const PublishSettings: React.FC = () => {
         </div>
 
         <div className="divide-y border-y [&>*]:py-4">
-          <SwitchRow
-            name="is_featured"
-            label="Featured"
-            description="Show in the featured stories"
-          />
+          {isEditorial && (
+            <SwitchRow
+              name="is_featured"
+              label="Featured"
+              description="Show in the featured stories"
+            />
+          )}
           <div>
             <SwitchRow
               name="is_news_headline"

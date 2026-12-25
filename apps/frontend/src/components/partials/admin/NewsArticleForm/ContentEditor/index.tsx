@@ -26,7 +26,7 @@ const ContentEditor = () => {
   const isUserInteractedRef = useRef(false);
 
   return (
-    <Card>
+    <Card id="article-content">
       <CardHeader className="border-b">
         <CardTitle>Content *</CardTitle>
       </CardHeader>
@@ -55,6 +55,7 @@ const ContentEditor = () => {
             // only mark dirty when user has interacted with the editor.
             setValue("content", html, {
               shouldDirty: isUserInteractedRef.current,
+              shouldValidate: !!errors.content,
             });
           }}
           error={errors.content?.message}

@@ -332,7 +332,7 @@ const RichTextEditor = ({
           />
         </BlockNoteView>
       </div>
-      {error && <p className="text-destructive mt-1 text-sm">{error}</p>}
+      {error && <FormControlError>{error}</FormControlError>}
 
       <FileSelectionModal
         isOpen={isFileModalOpen}

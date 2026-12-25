@@ -5,21 +5,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { type FieldErrors, FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 
 import Loader from "@/components/partials/admin/Loader";
 import { Button } from "@/components/ui/Button";
-import useUser from "@/hooks/states/useUser";
+import useRole from "@/hooks/states/useRole";
 import {
   createNewsBreak,
   deleteNewsBreak,
+  deleteSelfNewsBreak,
   updateNewsBreak,
+  updateSelfNewsBreak,
 } from "@/services/admin-news-break.service";
 import {
   createNewsHeadline,
   deleteNewsHeadline,
+  deleteSelfNewsHeadline,
   updateNewsHeadline,
+  updateSelfNewsHeadline,
 } from "@/services/admin-news-headline.service";
 import {
   createNews,
@@ -62,7 +66,7 @@ type NewsArticleFormProps = {
 const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
   const isEdit = mode === "edit";
 
-  const { user } = useUser();
+  const { role, isEditorial } = useRole();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -103,6 +107,11 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
       canonical_url: "",
     },
   });
+
+  // Authors submit for review; only the newsroom publishes.
+  useEffect(() => {
+    if (!isEdit && role && !isEditorial) methods.setValue("status", "pending");
+  }, [isEdit, role, isEditorial, methods]);
 
   // A failed token refresh hard-navigates to sign-in (lib/admin-api.ts), and
   // closing/reloading the tab would drop edits too: ask before leaving.
@@ -248,11 +257,9 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
   const updateNewsMutation = useMutation({
     mutationFn: async (data: TUpdateNewsPayload & NewsHeadlineBreakFields) => {
       // Update news first
-      const role = user?.info?.role;
-      const newsResponse =
-        role && ["super-admin", "admin", "editor"].includes(role)
-          ? await updateNews(newsId!, data)
-          : await updateSelfNews(newsId!, data);
+      const newsResponse = isEditorial
+        ? await updateNews(newsId!, data)
+        : await updateSelfNews(newsId!, data);
 
       const existingHeadline = newsData?.data?.news_headline;
       const existingBreak = newsData?.data?.news_break;
@@ -267,10 +274,13 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
 
         if (existingHeadline?._id) {
           try {
-            await updateNewsHeadline(existingHeadline._id, {
-              ...headlinePayload,
-              expired_at: headlinePayload.expired_at ?? null,
-            });
+            await (isEditorial ? updateNewsHeadline : updateSelfNewsHeadline)(
+              existingHeadline._id,
+              {
+                ...headlinePayload,
+                expired_at: headlinePayload.expired_at ?? null,
+              },
+            );
           } catch {
             toast.error("News updated but failed to update headline");
           }
@@ -287,7 +297,9 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
       } else if (existingHeadline?._id) {
         // Delete headline if checkbox is unchecked
         try {
-          await deleteNewsHeadline(existingHeadline._id);
+          await (isEditorial ? deleteNewsHeadline : deleteSelfNewsHeadline)(
+            existingHeadline._id,
+          );
         } catch {
           toast.error("News updated but failed to delete headline");
         }
@@ -303,10 +315,13 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
 
         if (existingBreak?._id) {
           try {
-            await updateNewsBreak(existingBreak._id, {
-              ...breakPayload,
-              expired_at: breakPayload.expired_at ?? null,
-            });
+            await (isEditorial ? updateNewsBreak : updateSelfNewsBreak)(
+              existingBreak._id,
+              {
+                ...breakPayload,
+                expired_at: breakPayload.expired_at ?? null,
+              },
+            );
           } catch {
             toast.error("News updated but failed to update break");
           }
@@ -323,7 +338,9 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
       } else if (existingBreak?._id) {
         // Delete break if checkbox is unchecked
         try {
-          await deleteNewsBreak(existingBreak._id);
+          await (isEditorial ? deleteNewsBreak : deleteSelfNewsBreak)(
+            existingBreak._id,
+          );
         } catch {
           toast.error("News updated but failed to delete break");
         }
@@ -408,13 +425,21 @@ const NewsArticleForm = ({ mode, newsId }: NewsArticleFormProps) => {
   const isPending =
     createNewsMutation.isPending || updateNewsMutation.isPending;
 
+  // The first wrong field gets the focus by itself; the editor is not a field.
+  const showErrors = (errors: FieldErrors<NewsFormData>) => {
+    toast.error("Some fields need your attention");
+    if (Object.keys(errors).every((name) => name === "content")) {
+      document
+        .getElementById("article-content")
+        ?.scrollIntoView({ block: "center" });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <FormProvider {...methods}>
         <form
-          onSubmit={methods.handleSubmit(onSubmit, () =>
-            toast.error("Some fields need your attention"),
-          )}
+          onSubmit={methods.handleSubmit(onSubmit, showErrors)}
           className="space-y-6"
         >
           {!isEdit && <TemplateSelector />}
