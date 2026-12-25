@@ -39,7 +39,7 @@ export const updateSelfCommentValidationSchema = z.object({
     content: z
       .string()
       .trim()
-      .max(300, 'Content cannot exceed 300 characters')
+      .max(1000, 'Content cannot exceed 1000 characters')
       .optional(),
   }),
 });
@@ -52,7 +52,7 @@ export const updateCommentValidationSchema = z.object({
     content: z
       .string()
       .trim()
-      .max(300, 'Content cannot exceed 300 characters')
+      .max(1000, 'Content cannot exceed 1000 characters')
       .optional(),
     status: statusEnum.optional(),
   }),
