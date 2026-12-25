@@ -1,0 +1,71 @@
+{
+  "info": {
+    "name": "Z-News AI Setting API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get the Settings",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-setting"
+        }
+      }
+    },
+    {
+      "name": "Update the Settings",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"enabled\": true,\n    \"schedule\": {\n        \"times\": [\n            \"06:00\",\n            \"18:00\"\n        ]\n    },\n    \"reason\": \"Two runs a day are enough\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/ai-setting"
+        }
+      }
+    },
+    {
+      "name": "Emergency Stop",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"reason\": \"An outlet complained\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/ai-setting/stop"
+        }
+      }
+    }
+  ]
+}

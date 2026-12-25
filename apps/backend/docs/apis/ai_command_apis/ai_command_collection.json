@@ -1,0 +1,23 @@
+{
+  "info": {
+    "name": "Z-News AI Command API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get a Command",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-command/{{command_id}}"
+        }
+      }
+    }
+  ]
+}

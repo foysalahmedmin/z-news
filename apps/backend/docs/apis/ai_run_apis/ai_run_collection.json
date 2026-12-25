@@ -1,0 +1,68 @@
+{
+  "info": {
+    "name": "Z-News AI Run API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "List the Runs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-run?page=1&limit=10"
+        }
+      }
+    },
+    {
+      "name": "Get One Run",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-run/{{run_id}}"
+        }
+      }
+    },
+    {
+      "name": "Start a Run",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-run"
+        }
+      }
+    },
+    {
+      "name": "Cancel a Run",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-run/{{run_id}}/cancel"
+        }
+      }
+    }
+  ]
+}

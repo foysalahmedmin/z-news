@@ -1,0 +1,38 @@
+{
+  "info": {
+    "name": "Z-News AI Audit Log API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "List the Entries",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-audit-log?page=1&limit=10"
+        }
+      }
+    },
+    {
+      "name": "List the Changes of One Source",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-audit-log?entity_type=ai-source&entity_id={{source_id}}"
+        }
+      }
+    }
+  ]
+}

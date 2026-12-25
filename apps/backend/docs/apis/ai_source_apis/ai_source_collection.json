@@ -1,0 +1,209 @@
+{
+  "info": {
+    "name": "Z-News AI Source API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "List the Sources",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-source?page=1&limit=10&sort=name"
+        }
+      }
+    },
+    {
+      "name": "List Deleted Sources",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-source?is_deleted=true"
+        }
+      }
+    },
+    {
+      "name": "Get One Source",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/{{source_id}}"
+        }
+      }
+    },
+    {
+      "name": "Create a Source",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"name\": \"Example News\",\n    \"homepage_url\": \"https://example.com/\",\n    \"feed_urls\": [\n        \"https://example.com/rss.xml\"\n    ],\n    \"priority\": 3,\n    \"max_items_per_run\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/ai-source"
+        }
+      }
+    },
+    {
+      "name": "Update a Source",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"is_enabled\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/{{source_id}}"
+        }
+      }
+    },
+    {
+      "name": "Record a Terms Review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"note\": \"Feeds may be read, texts stay internal\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/{{source_id}}/terms"
+        }
+      }
+    },
+    {
+      "name": "Delete a Source",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/{{source_id}}"
+        }
+      }
+    },
+    {
+      "name": "Restore a Source",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/{{source_id}}/restore"
+        }
+      }
+    },
+    {
+      "name": "Delete a Source for Good",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/{{source_id}}/permanent"
+        }
+      }
+    },
+    {
+      "name": "Test Settings Before Saving",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"homepage_url\": \"https://example.com/\",\n    \"feed_urls\": [\n        \"https://example.com/rss.xml\"\n    ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/test"
+        }
+      }
+    },
+    {
+      "name": "Test a Saved Source",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/ai-source/{{source_id}}/test"
+        }
+      }
+    }
+  ]
+}
