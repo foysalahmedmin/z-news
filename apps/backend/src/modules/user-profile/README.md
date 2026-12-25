@@ -41,7 +41,7 @@ Get current user's profile (auto-creates if not exists)
 Update current user's profile
 
 - **Auth:** Required
-- **Body:** `{ bio, location, website, social_links }`
+- **Body:** `{ bio, location, website, social_links }`; links are http(s) URLs, an empty string clears one
 - **Response:** Updated profile
 
 ### PATCH /api/user-profile/me/notifications

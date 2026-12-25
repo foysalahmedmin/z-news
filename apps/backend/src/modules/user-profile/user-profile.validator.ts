@@ -1,5 +1,17 @@
 import { z } from 'zod';
 
+// These links are shown on the public profile, so only http(s) is allowed.
+// An empty string clears the link.
+const linkSchema = (name: string) =>
+  z
+    .string()
+    .max(200, `${name} URL cannot exceed 200 characters`)
+    .refine(
+      (value) => !value || /^https?:\/\/\S+$/i.test(value),
+      `Invalid ${name} URL`,
+    )
+    .optional();
+
 const createUserProfileSchema = z.object({
   body: z.object({
     bio: z.string().max(500, 'Bio cannot exceed 500 characters').optional(),
@@ -7,44 +19,19 @@ const createUserProfileSchema = z.object({
       .string()
       .max(100, 'Location cannot exceed 100 characters')
       .optional(),
-    website: z
-      .string()
-      .url('Invalid website URL')
-      .max(200, 'Website URL cannot exceed 200 characters')
-      .optional(),
+    website: linkSchema('Website'),
     social_links: z
       .object({
-        twitter: z.string().url('Invalid Twitter URL').optional(),
-        facebook: z.string().url('Invalid Facebook URL').optional(),
-        linkedin: z.string().url('Invalid LinkedIn URL').optional(),
-        instagram: z.string().url('Invalid Instagram URL').optional(),
+        twitter: linkSchema('Twitter'),
+        facebook: linkSchema('Facebook'),
+        linkedin: linkSchema('LinkedIn'),
+        instagram: linkSchema('Instagram'),
       })
       .optional(),
   }),
 });
 
-const updateUserProfileSchema = z.object({
-  body: z.object({
-    bio: z.string().max(500, 'Bio cannot exceed 500 characters').optional(),
-    location: z
-      .string()
-      .max(100, 'Location cannot exceed 100 characters')
-      .optional(),
-    website: z
-      .string()
-      .url('Invalid website URL')
-      .max(200, 'Website URL cannot exceed 200 characters')
-      .optional(),
-    social_links: z
-      .object({
-        twitter: z.string().url('Invalid Twitter URL').optional(),
-        facebook: z.string().url('Invalid Facebook URL').optional(),
-        linkedin: z.string().url('Invalid LinkedIn URL').optional(),
-        instagram: z.string().url('Invalid Instagram URL').optional(),
-      })
-      .optional(),
-  }),
-});
+const updateUserProfileSchema = createUserProfileSchema;
 
 const updateNotificationPreferencesSchema = z.object({
   body: z.object({

@@ -1,6 +1,7 @@
 import httpStatus from 'http-status';
 import mongoose from 'mongoose';
 import AppError from '../../builder/app-error';
+import { MAX_PAGE_LIMIT } from '../../builder/app-query-find';
 import * as BadgeRepository from '../badge/badge.repository';
 import * as CategoryRepository from '../category/category.repository';
 import * as UserRepository from '../user/user.repository';
@@ -316,7 +317,7 @@ const getTopUsersByReputation = async (limit: number = 10) => {
     {},
     [{ path: 'user', select: 'name image' }],
     { reputation_score: -1 },
-    limit,
+    Math.min(Math.max(limit, 1), MAX_PAGE_LIMIT),
   );
 
   return profiles;
