@@ -27,7 +27,7 @@ const aiArticleSchema = new Schema<TAiArticleDocument>(
     },
     content_status: {
       type: String,
-      enum: ['full', 'partial', 'failed'],
+      enum: ['full', 'partial'],
       required: true,
     },
     extraction_method: { type: String, enum: ['selectors', 'readability'] },

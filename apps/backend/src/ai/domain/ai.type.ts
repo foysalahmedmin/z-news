@@ -73,7 +73,7 @@ export type TAiListing = {
   errors: string[];
 };
 
-export type TAiContentStatus = 'full' | 'partial' | 'failed';
+export type TAiContentStatus = 'full' | 'partial';
 
 export type TAiExtractedArticle = {
   // Address after redirects, and the page's own canonical address.
@@ -90,6 +90,19 @@ export type TAiExtractedArticle = {
   content_kind: 'article' | 'live';
   content_status: TAiContentStatus;
   extraction_method: 'selectors' | 'readability';
+};
+
+// An article as it is stored: what the page said plus where it came from.
+export type TAiNewArticle = Omit<TAiExtractedArticle, 'published_at'> & {
+  source: string;
+  run: string;
+  url_hash: string;
+  alias_hashes: string[];
+  category_hint?: string;
+  published_at: Date;
+  is_published_at_guessed: boolean;
+  fetched_at: Date;
+  day_key: string;
 };
 
 export type TAiSourceResult = {

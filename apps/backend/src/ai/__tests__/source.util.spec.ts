@@ -54,9 +54,14 @@ describe('sources', () => {
   const failed = { status: 'failed' as const, added: 0, error: 'HTTP 500' };
 
   it('runs in its own slots only, and always in a manual run', () => {
-    expect(isSourceDue({ schedule_slots: [] }, '08:00')).toBe(true);
-    expect(isSourceDue({ schedule_slots: ['12:00'] }, '08:00')).toBe(false);
-    expect(isSourceDue({ schedule_slots: ['12:00'] })).toBe(true);
+    const times = ['08:00', '12:00'];
+    const noon = { schedule_slots: ['12:00'] };
+    expect(isSourceDue({ schedule_slots: [] }, times, '08:00')).toBe(true);
+    expect(isSourceDue(noon, times, '08:00')).toBe(false);
+    expect(isSourceDue(noon, times, '12:00')).toBe(true);
+    // Run by hand, and after its only time was taken out of the schedule.
+    expect(isSourceDue(noon, times)).toBe(true);
+    expect(isSourceDue(noon, ['08:00'], '08:00')).toBe(true);
   });
 
   it('turns failing after three failed runs and recovers at once', () => {

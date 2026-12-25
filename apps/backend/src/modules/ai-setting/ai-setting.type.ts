@@ -13,7 +13,6 @@ export type TAiSettingDocument = TAiSettings &
 export type TAiWorkerState = {
   key: 'worker';
   instance?: string;
-  app_version?: string;
   heartbeat_at?: Date;
   // Slots up to this moment have been dealt with.
   last_tick_at?: Date;

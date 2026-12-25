@@ -3,14 +3,16 @@ import { TAiSource, TAiSourceHealth, TAiSourceResult } from './ai.type';
 const FAILURES_BEFORE_ALERT = 3;
 const QUIET_AFTER_MS = 48 * 60 * 60 * 1000;
 
-// Manual runs (no time of day) take every source.
+// Manual runs (no time of day) take every source. So does a source whose own times are no
+// longer in the schedule, because it would otherwise never be fetched again.
 export const isSourceDue = (
-  source: Pick<TAiSource, 'schedule_slots'>,
+  { schedule_slots }: Pick<TAiSource, 'schedule_slots'>,
+  times: string[],
   time?: string,
 ): boolean =>
   !time ||
-  !source.schedule_slots.length ||
-  source.schedule_slots.includes(time);
+  schedule_slots.includes(time) ||
+  !schedule_slots.some((slot) => times.includes(slot));
 
 export const nextHealth = (
   health: TAiSourceHealth,

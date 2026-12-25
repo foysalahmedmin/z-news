@@ -17,7 +17,7 @@ const workerStatus = async () => {
     is_online:
       !!heartbeat_at && Date.now() - heartbeat_at.getTime() < WORKER_STALE_MS,
     heartbeat_at,
-    app_version: state?.app_version ?? null,
+    instance: state?.instance ?? null,
   };
 };
 

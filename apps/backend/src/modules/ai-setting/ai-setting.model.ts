@@ -37,7 +37,6 @@ const aiWorkerStateSchema = new Schema<TAiWorkerStateDocument>(
   {
     key: { type: String, enum: ['worker'], required: true },
     instance: { type: String },
-    app_version: { type: String },
     heartbeat_at: { type: Date },
     last_tick_at: { type: Date },
   },
