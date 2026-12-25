@@ -15,6 +15,8 @@ type TPopulate = string | PopulateOptions | (string | PopulateOptions)[];
 export const create = async (
   payload: Partial<TTemplate>,
 ): Promise<TTemplateDocument> => {
+  // Names are unique, and a deleted one cannot be restored: free its name.
+  await Template.deleteOne({ name: payload.name, is_deleted: true });
   return await Template.create(payload);
 };
 

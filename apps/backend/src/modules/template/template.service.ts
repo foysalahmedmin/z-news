@@ -21,7 +21,12 @@ const createTemplate = async (payload: TTemplate) => {
 
 // Get all templates (active only or all for admin)
 const getAllTemplates = async (query: Record<string, unknown>) => {
-  const result = await TemplateRepository.findMany(query, ['category']);
+  // Any other parameter would be looked up as a field and match nothing.
+  const filter =
+    query.is_active === undefined
+      ? {}
+      : { is_active: String(query.is_active) === 'true' };
+  const result = await TemplateRepository.findMany(filter, ['category']);
   return result;
 };
 

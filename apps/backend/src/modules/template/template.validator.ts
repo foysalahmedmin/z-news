@@ -22,7 +22,7 @@ const updateTemplateValidationSchema = z.object({
   body: z.object({
     name: z.string().trim().min(1).optional(),
     description: z.string().optional(),
-    category: idSchema.optional(),
+    category: idSchema.nullable().optional(),
     structure: z.record(z.any()).or(z.array(z.any())).optional(),
     default_fields: z.record(z.any()).optional(),
     is_active: z.boolean().optional(),

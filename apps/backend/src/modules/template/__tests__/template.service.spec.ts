@@ -72,6 +72,17 @@ describe('TemplateService.getAllTemplates', () => {
     expect(TemplateRepository.findMany).toHaveBeenCalledWith({}, ['category']);
     expect(result).toEqual(mockList);
   });
+
+  it('should filter by is_active and ignore paging parameters', async () => {
+    (TemplateRepository.findMany as jest.Mock).mockResolvedValue([]);
+
+    await TemplateService.getAllTemplates({ is_active: 'true', limit: '100' });
+
+    expect(TemplateRepository.findMany).toHaveBeenCalledWith(
+      { is_active: true },
+      ['category'],
+    );
+  });
 });
 
 // ─── getTemplateById ─────────────────────────────────────────────────────────
