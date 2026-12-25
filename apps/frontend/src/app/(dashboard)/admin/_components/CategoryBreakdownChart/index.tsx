@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
+import { Bar, BarChart, LabelList, XAxis, YAxis } from "recharts";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import type { ChartConfig } from "@/components/ui/Chart";
@@ -36,27 +36,28 @@ const CategoryBreakdownChart = ({ data }: CategoryBreakdownChartProps) => {
           Article count per category
         </div>
       </CardHeader>
-      <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
+      <CardContent>
         {data.length === 0 ? (
-          <div className="text-muted-foreground flex h-[300px] items-center justify-center text-sm">
-            No category data yet
-          </div>
+          <p className="text-muted-foreground text-sm">No category data yet</p>
         ) : (
           <ChartContainer
             config={chartConfig}
-            className="aspect-auto h-[300px] w-full"
+            className="aspect-auto w-full"
+            style={{ height: data.length * 32 }}
           >
-            <BarChart data={data}>
-              <CartesianGrid vertical={false} />
-              <XAxis
+            <BarChart
+              data={data}
+              layout="vertical"
+              margin={{ top: 0, right: 40, bottom: 0, left: 0 }}
+            >
+              <XAxis type="number" hide />
+              <YAxis
+                type="category"
                 dataKey="name"
+                width={92}
                 tickLine={false}
                 axisLine={false}
-                tickMargin={8}
                 interval={0}
-                angle={-30}
-                textAnchor="end"
-                height={60}
               />
               <ChartTooltip
                 cursor={false}
@@ -67,8 +68,15 @@ const CategoryBreakdownChart = ({ data }: CategoryBreakdownChartProps) => {
               <Bar
                 dataKey="count"
                 fill="var(--color-count)"
-                radius={[4, 4, 0, 0]}
-              />
+                radius={2}
+                barSize={14}
+              >
+                <LabelList
+                  dataKey="count"
+                  position="right"
+                  className="fill-foreground"
+                />
+              </Bar>
             </BarChart>
           </ChartContainer>
         )}

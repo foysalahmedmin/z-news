@@ -67,20 +67,21 @@ const RecentActivityFeed = ({ data }: RecentActivityFeedProps) => {
       </CardHeader>
       <CardContent>
         {data.length === 0 ? (
-          <div className="text-muted-foreground flex h-[200px] items-center justify-center text-sm">
-            No recent activity
-          </div>
+          <p className="text-muted-foreground text-sm">No recent activity</p>
         ) : (
           <ul className="divide-border divide-y">
-            {data.map((item, index) => {
+            {data.slice(0, 8).map((item, index) => {
               const ActivityIcon = getActivityIcon(item.type);
               const text = getActivityText(item);
 
               return (
-                <li key={`${item.type}-${index}`} className="flex items-start gap-3 py-3">
+                <li
+                  key={`${item.type}-${index}`}
+                  className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+                >
                   <ActivityIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">
+                    <p className="line-clamp-2 text-sm">
                       {item.link ? (
                         <Link href={item.link} className="hover:underline">
                           {text}

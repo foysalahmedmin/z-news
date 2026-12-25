@@ -27,13 +27,14 @@ const UpcomingEventsWidget = ({ data }: UpcomingEventsWidgetProps) => {
       </CardHeader>
       <CardContent>
         {data.length === 0 ? (
-          <div className="text-muted-foreground flex h-[200px] items-center justify-center text-sm">
-            No upcoming events
-          </div>
+          <p className="text-muted-foreground text-sm">No upcoming events</p>
         ) : (
           <ul className="divide-border divide-y">
             {data.map((event) => (
-              <li key={event._id} className="flex items-center gap-3 py-3">
+              <li
+                key={event._id}
+                className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+              >
                 <Calendar className="text-muted-foreground size-4 shrink-0" />
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
                   <Link

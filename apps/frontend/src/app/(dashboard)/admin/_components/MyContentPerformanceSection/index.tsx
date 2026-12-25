@@ -1,5 +1,4 @@
-import type { TStatistic } from "@/components/partials/admin/StatisticCard";
-import { StatisticCard } from "@/components/partials/admin/StatisticCard";
+import Statistics from "@/components/partials/admin/Statistics";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import type { TMyContentPerformance } from "@/types/dashboard.type";
 import { Eye } from "lucide-react";
@@ -18,81 +17,39 @@ type MyContentPerformanceSectionProps = {
 const MyContentPerformanceSection = ({
   data,
 }: MyContentPerformanceSectionProps) => {
-  const statusStatistics: TStatistic[] = [
-    {
-      title: "Draft",
-      value: data.by_status.draft,
-      subtitle: "Not yet submitted",
-      description: "Articles you're still working on.",
-      icon: "file-edit",
-    },
-    {
-      title: "Pending",
-      value: data.by_status.pending,
-      subtitle: "Awaiting review",
-      description: "Submitted articles awaiting moderation.",
-      icon: "clock",
-    },
-    {
-      title: "Scheduled",
-      value: data.by_status.scheduled,
-      subtitle: "Queued to publish",
-      description: "Approved articles scheduled to publish.",
-      icon: "calendar-clock",
-    },
-    {
-      title: "Published",
-      value: data.by_status.published,
-      subtitle: "Live",
-      description: "Articles currently live on the site.",
-      icon: "check-circle",
-    },
-    {
-      title: "Archived",
-      value: data.by_status.archived,
-      subtitle: "No longer active",
-      description: "Articles you've archived.",
-      icon: "archive",
-    },
-  ];
-
-  const engagementStatistics: TStatistic[] = [
-    {
-      title: "Total Views",
-      value: data.total_views,
-      subtitle: "Across your articles",
-      description: "All-time view count on your articles.",
-      icon: "eye",
-    },
-    {
-      title: "Total Comments",
-      value: data.total_comments,
-      subtitle: "Across your articles",
-      description: "All-time comments on your articles.",
-      icon: "message-square-quote",
-    },
-    {
-      title: "Total Reactions",
-      value: data.total_reactions,
-      subtitle: "Across your articles",
-      description: "All-time reactions on your articles.",
-      icon: "smile",
-    },
-  ];
+  const { by_status } = data;
 
   return (
     <section className="space-y-6">
-      <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        {statusStatistics.map((item) => (
-          <StatisticCard key={item.title} item={item} />
-        ))}
-      </div>
+      <Statistics
+        items={[
+          { title: "Drafts", value: by_status.draft, icon: "file-edit" },
+          { title: "Pending", value: by_status.pending, icon: "clock" },
+          {
+            title: "Scheduled",
+            value: by_status.scheduled,
+            icon: "calendar-clock",
+          },
+          {
+            title: "Published",
+            value: by_status.published,
+            icon: "check-circle",
+          },
+          { title: "Archived", value: by_status.archived, icon: "archive" },
+        ]}
+      />
 
-      <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-3">
-        {engagementStatistics.map((item) => (
-          <StatisticCard key={item.title} item={item} />
-        ))}
-      </div>
+      <Statistics
+        items={[
+          { title: "Views", value: data.total_views, icon: "eye" },
+          {
+            title: "Comments",
+            value: data.total_comments,
+            icon: "message-square-quote",
+          },
+          { title: "Reactions", value: data.total_reactions, icon: "smile" },
+        ]}
+      />
 
       <TrendAreaChart
         title="My Article Views"
@@ -106,15 +63,13 @@ const MyContentPerformanceSection = ({
         </CardHeader>
         <CardContent>
           {data.top_articles.length === 0 ? (
-            <div className="text-muted-foreground flex h-[120px] items-center justify-center text-sm">
-              No articles yet
-            </div>
+            <p className="text-muted-foreground text-sm">No articles yet</p>
           ) : (
             <ul className="divide-border divide-y">
               {data.top_articles.map((article) => (
                 <li
                   key={article._id}
-                  className="flex items-center justify-between gap-3 py-3"
+                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <Link
                     href={`/news/${article.slug}`}
@@ -124,7 +79,7 @@ const MyContentPerformanceSection = ({
                   </Link>
                   <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs">
                     <Eye className="size-3.5" />
-                    {article.view_count.toLocaleString()}
+                    {article.view_count.toLocaleString("en-US")}
                   </span>
                 </li>
               ))}

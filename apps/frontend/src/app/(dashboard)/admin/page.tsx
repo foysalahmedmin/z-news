@@ -14,7 +14,7 @@ import EditorialTierDashboard from "./_components/EditorialTierDashboard";
 // further server-side by role within that single response).
 const ADMIN_TIER_ROLES = ["super-admin", "admin"];
 
-// No top-level <main> here — the admin layout ((dashboard)/admin/layout.tsx)
+// No top-level <div> here — the admin layout ((dashboard)/admin/layout.tsx)
 // already renders one around `children`.
 export default function AdminDashboardPage() {
   const { user } = useUser();

@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import type { ChartConfig } from "@/components/ui/Chart";
@@ -9,7 +9,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/Chart";
-import useScreenSize from "@/hooks/ui/useScreenSize";
 
 // Shared presentational trend chart for the Admin dashboard's daily
 // count-over-time series (view trends, user growth, ...). Extracted from
@@ -36,8 +35,6 @@ const TrendAreaChart = ({
   dataKey = "count",
   color = "var(--primary)",
 }: TrendAreaChartProps) => {
-  const isMobile = useScreenSize().width < 1024;
-
   const chartConfig = {
     [dataKey]: {
       label: title,
@@ -45,37 +42,25 @@ const TrendAreaChart = ({
     },
   } satisfies ChartConfig;
 
-  const gradientId = `fill-${dataKey}`;
-
   return (
     <Card className="@container/card">
-      <CardHeader className="flex flex-row items-end justify-between gap-2">
-        <div>
-          <CardTitle>{title}</CardTitle>
-          <div className="text-muted-foreground text-sm">{description}</div>
-        </div>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <div className="text-muted-foreground text-sm">{description}</div>
       </CardHeader>
-      <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
+      <CardContent>
         <ChartContainer
           config={chartConfig}
-          className="aspect-auto h-[350px] w-full"
+          className="aspect-auto h-56 w-full sm:h-72"
         >
-          <AreaChart data={data}>
-            <defs>
-              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor={`var(--color-${dataKey})`}
-                  stopOpacity={1.0}
-                />
-                <stop
-                  offset="95%"
-                  stopColor={`var(--color-${dataKey})`}
-                  stopOpacity={0.1}
-                />
-              </linearGradient>
-            </defs>
+          <AreaChart data={data} margin={{ left: 0, right: 12 }}>
             <CartesianGrid vertical={false} />
+            <YAxis
+              width={32}
+              tickLine={false}
+              axisLine={false}
+              allowDecimals={false}
+            />
             <XAxis
               dataKey="date"
               tickLine={false}
@@ -92,7 +77,6 @@ const TrendAreaChart = ({
             />
             <ChartTooltip
               cursor={false}
-              defaultIndex={isMobile ? -1 : 10}
               content={(props) => (
                 <ChartTooltipContent
                   {...props}
@@ -111,8 +95,9 @@ const TrendAreaChart = ({
             />
             <Area
               dataKey={dataKey}
-              type="natural"
-              fill={`url(#${gradientId})`}
+              type="monotone"
+              fill={`var(--color-${dataKey})`}
+              fillOpacity={0.15}
               stroke={`var(--color-${dataKey})`}
             />
           </AreaChart>
