@@ -4,78 +4,67 @@ import { Play } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
-interface VideoThumbnailPlayerProps {
-  url: string; // Video link (YouTube or direct)
-  thumbnail: string; // Thumbnail image
-  alt?: string; // Alt text
-  width?: number;
-  height?: number;
-  className?: string;
+type VideoThumbnailPlayerProps = {
+  /** An embed URL (YouTube) or, with `isDirectVideo`, a video file. */
+  url: string;
+  thumbnail?: string;
+  title?: string;
   isDirectVideo?: boolean;
-}
+};
 
+// The player only loads once the reader asks for it.
 export default function VideoThumbnailPlayer({
   url,
   thumbnail,
-  alt = "Video thumbnail",
-  width = 800,
-  height = 450,
-  className = "",
+  title,
   isDirectVideo = false,
 }: VideoThumbnailPlayerProps) {
-  const [playVideo, setPlayVideo] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
 
-  if (playVideo) {
-    if (isDirectVideo) {
-      return (
-        <video
-          width="100%"
-          height={height}
-          src={url}
-          controls
-          autoPlay
-          className="aspect-video h-auto w-full rounded-md shadow"
-        >
-          Your browser does not support the video tag.
-        </video>
-      );
-    }
+  if (isPlaying && isDirectVideo) {
+    return (
+      <video
+        src={url}
+        controls
+        autoPlay
+        playsInline
+        className="aspect-video w-full bg-black"
+      />
+    );
+  }
 
+  if (isPlaying) {
     return (
       <iframe
-        width="100%"
-        height={height}
         src={url}
-        title={alt}
-        frameBorder="0"
+        title={title}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowFullScreen
-        className="aspect-video h-auto w-full rounded-md shadow"
-      ></iframe>
+        className="aspect-video w-full bg-black"
+      />
     );
   }
 
   return (
-    <div
-      className={`relative cursor-pointer ${className}`}
-      style={{ width: "100%", maxWidth: width }}
-      onClick={() => {
-        if (!url) return;
-        setPlayVideo(true);
-      }}
+    <button
+      type="button"
+      onClick={() => setIsPlaying(true)}
+      aria-label="ভিডিও চালান"
+      className="group relative block aspect-video w-full cursor-pointer bg-black"
     >
-      <Image
-        src={thumbnail}
-        alt={alt}
-        width={width}
-        height={height}
-        className="aspect-video h-auto w-full rounded-md object-cover shadow"
-        sizes={`(min-width: ${width}px) ${width}px, 100vw`}
-        preload // article page LCP image for video articles
-      />
-      <div className="absolute inset-0 m-auto flex aspect-square h-1/3 items-center justify-center rounded-full border bg-black/25 text-white backdrop-blur-xs">
+      {thumbnail && (
+        <Image
+          src={thumbnail}
+          alt=""
+          fill
+          className="object-cover"
+          sizes="(min-width: 1280px) 50vw, (min-width: 768px) 768px, 100vw"
+          preload // article page LCP image for video articles
+        />
+      )}
+      <span className="absolute inset-0 m-auto flex aspect-square h-1/3 max-h-24 items-center justify-center rounded-full border border-white bg-black/50 text-white transition-colors group-hover:bg-black/75">
         <Play className="size-1/2" strokeWidth={2} />
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }

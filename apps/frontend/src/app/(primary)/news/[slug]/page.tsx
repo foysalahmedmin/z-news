@@ -1,9 +1,10 @@
 import NewsCommentSection from "@/components/(common)/news-page/NewsCommentSection";
 import NewsDetailsSection from "@/components/(common)/news-page/NewsDetailsSection";
-import RelatedNewsSection from "@/components/(common)/news-page/RelatedNewsSection";
+import NewsMoreSection from "@/components/sections/NewsMoreSection";
 import { PROJECT, SEO, URLS } from "@/config";
-import { fetchNews } from "@/services/news.service";
-import { parseYouTubeUrl } from "@/utils/youtubeUrlUtils";
+import { fetchBulkNews, fetchNews } from "@/services/news.service";
+import { getNewsImage } from "@/utils/getNewsImage";
+import { getDescription } from "@/utils/parseContentToDescription";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -17,81 +18,69 @@ type Props = {
 // from the ISR cache (5 min + on-demand revalidation by tag).
 export const generateStaticParams = async () => [];
 
-// Generate metadata for SEO
+const toISO = (date?: Date) => date && new Date(date).toISOString();
+
 export const generateMetadata = async ({
   params,
 }: Props): Promise<Metadata> => {
   const { slug } = await params;
-  const decodedSlug = decodeURIComponent(slug);
-  const { data } = await fetchNews(decodedSlug);
+  const { data } = await fetchNews(decodeURIComponent(slug));
 
-  if (!data) {
-    return { title: "News Not Found" };
-  }
+  if (!data) return { title: "সংবাদটি পাওয়া যায়নি" };
 
-  const seoTitle = data?.meta_title || data?.title;
-  const seoDescription =
-    data?.meta_description ||
-    data?.description ||
-    data?.content.replace(/<[^>]*>/g, "").substring(0, 160);
-
-  const { thumbnails } = data?.youtube
-    ? parseYouTubeUrl(data?.youtube || "")
-    : {};
-
-  const thumbnail =
-    data?.thumbnail?.url || thumbnails?.default || "/thumbnail.png";
+  const url = `${URLS.app}/news/${data.slug}`;
+  const title = data.meta_title || data.title;
+  const description =
+    data.meta_description ||
+    data.description ||
+    getDescription(data.content).slice(0, 160);
+  const images = [getNewsImage(data) || SEO.image];
 
   return {
-    title: seoTitle,
-    description: seoDescription,
-    keywords: data?.tags,
-    alternates: {
-      canonical: data?.canonical_url || `${URLS.app}/news/${data?.slug}`,
-    },
+    title,
+    description,
+    keywords: data.tags,
+    alternates: { canonical: data.canonical_url || url },
     openGraph: {
-      title: seoTitle,
-      description: seoDescription,
-      images: thumbnail,
+      title,
+      description,
+      images,
       type: "article",
-      url: `${URLS.app}/news/${data?.slug}`,
-      publishedTime:
-        data?.published_at && new Date(data?.published_at).toISOString(),
+      url,
+      siteName: PROJECT.name,
+      locale: "bn_BD",
+      publishedTime: toISO(data.published_at),
+      modifiedTime: toISO(data.edited_at),
     },
-    twitter: {
-      card: "summary_large_image",
-      title: seoTitle,
-      description: seoDescription,
-      images: [thumbnail],
-    },
+    twitter: { card: "summary_large_image", title, description, images },
   };
 };
 
 const NewsPage = async ({ params }: Props) => {
   const { slug } = await params;
-  const decodedSlug = decodeURIComponent(slug);
-
-  const { data } = await fetchNews(decodedSlug);
+  const { data } = await fetchNews(decodeURIComponent(slug));
   if (!data) notFound();
 
-  const { thumbnails } = data?.youtube
-    ? parseYouTubeUrl(data?.youtube || "")
-    : {};
-
-  const thumbnail =
-    data?.thumbnail?.url || thumbnails?.default || "/thumbnail.png";
+  // Same section, or simply the latest news when the article has no category.
+  const relatedQuery = {
+    news_ne: data._id,
+    ...(data.category && { category: data.category._id }),
+  };
+  const related = await fetchBulkNews({
+    ...relatedQuery,
+    page: 1,
+    limit: 8,
+    sort: "-published_at",
+  });
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
-    headline: data?.title,
-    description: data?.description,
-    image: thumbnail,
-    datePublished:
-      data?.published_at && new Date(data?.published_at).toISOString(),
-    dateModified:
-      (data?.edited_at && new Date(data?.edited_at).toISOString()) ||
-      (data?.published_at && new Date(data?.published_at).toISOString()),
+    headline: data.title,
+    description: data.description || getDescription(data.content),
+    image: new URL(getNewsImage(data) || SEO.image, URLS.app).href,
+    datePublished: toISO(data.published_at),
+    dateModified: toISO(data.edited_at || data.published_at),
     ...(data.author?.name && {
       author: { "@type": "Person", name: data.author.name },
     }),
@@ -102,13 +91,12 @@ const NewsPage = async ({ params }: Props) => {
     },
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": `${URLS.app}/news/${data?.slug}`,
+      "@id": `${URLS.app}/news/${data.slug}`,
     },
   };
 
   return (
     <>
-      {/* JSON-LD for SEO */}
       <script
         type="application/ld+json"
         // Escape "<" so a "</script>" inside any field can't close the tag.
@@ -116,22 +104,19 @@ const NewsPage = async ({ params }: Props) => {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <main className="min-h-[calc(100vh-4rem)] md:min-h-[calc(100vh-8rem)]">
-        <div className="space-y-6 py-6">
-          {/* News Section - Server Component */}
-          <NewsDetailsSection news={data} />
-
-          <div className="container mx-auto">
-            <hr />
-          </div>
-
-          {/* Comment Section - Client Component */}
-          <NewsCommentSection news={data} />
-
-          {/* Related News - Client Component */}
-          <RelatedNewsSection news={data} />
-        </div>
-      </main>
+      <div className="min-h-[calc(100vh-4rem)] space-y-8 py-5 md:min-h-[calc(100vh-8rem)] md:space-y-12 md:py-8">
+        <NewsDetailsSection
+          news={data}
+          related={data.category ? related.data : undefined}
+        />
+        <NewsCommentSection news={data} />
+        <NewsMoreSection
+          title={data.category ? "সম্পর্কিত সংবাদ" : "আরও সংবাদ"}
+          query={relatedQuery}
+          initial={related}
+          firstPageInSidebar
+        />
+      </div>
     </>
   );
 };

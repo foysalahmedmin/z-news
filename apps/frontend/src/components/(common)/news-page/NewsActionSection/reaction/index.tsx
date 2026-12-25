@@ -12,109 +12,90 @@ import { TReaction } from "@/types/reaction.type";
 import { formatCount } from "@/utils/formatCount";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 
 type ReactionProps = {
   news: Partial<TNews>;
-  className?: string;
 };
 
-const Reaction: React.FC<ReactionProps> = ({ news, className }) => {
-  const [isLoading, setIsLoading] = useState(false);
-  const [likesCount, setLikesCount] = useState(0);
-  const [dislikesCount, setDislikesCount] = useState(0);
+const REACTIONS = [
+  { type: "like", label: "ভালো লেগেছে", Icon: ThumbsUp },
+  { type: "dislike", label: "ভালো লাগেনি", Icon: ThumbsDown },
+] as const;
 
+const Reaction: React.FC<ReactionProps> = ({ news }) => {
+  const newsId = news._id;
+  const [isLoading, setIsLoading] = useState(true);
   const [reaction, setReaction] = useState<Partial<TReaction>>({});
-  const is_liked = reaction?.type === "like";
-  const is_disliked = reaction?.type === "dislike";
+  const [counts, setCounts] = useState({
+    like: news.likes || 0,
+    dislike: news.dislikes || 0,
+  });
+
+  useEffect(() => {
+    if (!newsId) return;
+    fetchNewsReaction(newsId)
+      .then(({ data, meta }) => {
+        setCounts({
+          like: Number(meta?.likes) || 0,
+          dislike: Number(meta?.dislikes) || 0,
+        });
+        setReaction(data || {});
+      })
+      // The counts from the article itself stay on screen.
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
+  }, [newsId]);
 
   const handleReaction = async (type: "like" | "dislike") => {
-    if (!news?._id) return;
+    if (!newsId) return;
+    const previous = reaction.type as "like" | "dislike" | undefined;
     setIsLoading(true);
 
     try {
-      if (reaction?._id) {
-        if (reaction.type === type) {
-          await deleteReaction(reaction._id);
-          setReaction({});
-          if (type === "like") setLikesCount((c) => c - 1);
-          else setDislikesCount((c) => c - 1);
-          return;
-        }
-        await updateReaction(reaction._id, { type });
-        if (type === "like") {
-          setLikesCount((c) => c + 1);
-          setDislikesCount((c) => c - 1);
-        } else {
-          setLikesCount((c) => c - 1);
-          setDislikesCount((c) => c + 1);
-        }
-        setReaction((prev) => ({ ...prev, type }));
-      } else {
-        const { data } = await createReaction({ news: news._id, type });
-        if (type === "like") setLikesCount((c) => c + 1);
-        else setDislikesCount((c) => c + 1);
+      if (!reaction._id) {
+        const { data } = await createReaction({ news: newsId, type });
         setReaction(data || {});
+      } else if (previous === type) {
+        await deleteReaction(reaction._id);
+        setReaction({});
+      } else {
+        await updateReaction(reaction._id, { type });
+        setReaction({ ...reaction, type });
       }
-    } catch (error) {
-      console.error(error);
+      setCounts((prev) => {
+        const next = { ...prev };
+        if (previous) next[previous] = Math.max(next[previous] - 1, 0);
+        if (previous !== type) next[type] += 1;
+        return next;
+      });
+    } catch {
+      toast.error("প্রতিক্রিয়া জানানো যায়নি। আবার চেষ্টা করুন।");
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (!news?._id) return;
-    const getReaction = async () => {
-      try {
-        if (!news?._id) return;
-        setIsLoading(true);
-
-        const { data, meta } = await fetchNewsReaction(news?._id);
-        const { likes = 0, dislikes = 0 } = meta || {};
-        setLikesCount((likes as number) || 0);
-        setDislikesCount((dislikes as number) || 0);
-        setReaction(data || {});
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    getReaction();
-  }, [news]);
-
   return (
-    <div
-      className={cn(
-        "divide-muted-foreground/25 bg-muted flex h-10 items-center divide-x rounded-md p-1",
-        className,
-      )}
-    >
-      <button
-        disabled={isLoading}
-        onClick={() => handleReaction("like")}
-        className="flex h-full cursor-pointer items-center gap-1 px-2"
-      >
-        <ThumbsUp
-          className={cn("size-5", {
-            "fill-current": is_liked,
-          })}
-        />
-        <span className="text-lg leading-0">{formatCount(likesCount)}</span>
-      </button>
-      <button
-        disabled={isLoading}
-        onClick={() => handleReaction("dislike")}
-        className="flex h-full cursor-pointer items-center gap-1 px-2"
-      >
-        <ThumbsDown
-          className={cn("size-5", {
-            "fill-current": is_disliked,
-          })}
-        />
-        <span className="text-lg leading-0">{formatCount(dislikesCount)}</span>
-      </button>
+    <div className="divide-muted-foreground/25 bg-muted flex h-11 items-center divide-x rounded-md py-2 md:h-10">
+      {REACTIONS.map(({ type, label, Icon }) => (
+        <button
+          key={type}
+          type="button"
+          disabled={isLoading}
+          onClick={() => handleReaction(type)}
+          aria-pressed={reaction.type === type}
+          aria-label={`${label} (${formatCount(counts[type])})`}
+          className="flex h-11 cursor-pointer items-center gap-1.5 px-3 md:h-10"
+        >
+          <Icon
+            className={cn("size-5", { "fill-current": reaction.type === type })}
+          />
+          <span className="text-base leading-none">
+            {formatCount(counts[type])}
+          </span>
+        </button>
+      ))}
     </div>
   );
 };

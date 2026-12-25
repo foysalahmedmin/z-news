@@ -1,27 +1,13 @@
-import { ENV } from "@/config";
-import { getAuthHeaders } from "@/lib/api";
+import api from "@/lib/api";
 import { Response } from "@/types/response.type";
 
 // Records one view of the article (as the signed-in user, or as the guest
 // identified by the API's guest cookie) and returns the view count in meta.
 export const recordNewsView = async (
-  news_id: string,
+  newsId: string,
 ): Promise<Response<null>> => {
-  const url = `${ENV.api_url}/api/view/news/${news_id}/self`;
-
-  const response = await fetch(url, {
-    method: "POST",
+  const response = await api.post(`/api/view/news/${newsId}/self`, undefined, {
     credentials: "include",
-    headers: getAuthHeaders(),
   });
-
-  if (!response.ok) {
-    return {
-      data: null,
-      message: "Failed to record view",
-      success: false,
-    };
-  }
-
-  return response.json() as Promise<Response<null>>;
+  return response.data as Response<null>;
 };

@@ -9,29 +9,30 @@ const RecentNewsSection = async () => {
     sort: "-published_at",
   });
 
-  if (data?.length === 0) return null;
+  if (!data?.length) return null;
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-6">
       <div className="flex items-center gap-2">
         <Clock size={20} />
-        <h3 className="text-xl font-bold">সাম্প্রতিক সংবাদ</h3>
+        <h2 className="text-xl font-bold">সাম্প্রতিক সংবাদ</h2>
       </div>
 
       <div className="space-y-2">
-        {data?.map((item, index) => (
-          <div key={index} className="border-b py-2 last:border-b-0">
+        {data.map((item) => (
+          <div key={item._id} className="border-b py-2 last:border-b-0">
             <NewsCard
               className="text-sm"
               classNameThumbnail="md:w-1/3"
               classNameDescription="hidden"
               news={item}
               type="list"
+              sizes="10vw"
             />
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 };
 

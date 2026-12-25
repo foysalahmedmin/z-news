@@ -1,123 +1,49 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import {
-  Modal,
-  ModalBackdrop,
-  ModalBody,
-  ModalCloseTrigger,
-  ModalContent,
-  ModalHeader,
-  ModalTitle,
-} from "@/components/ui/Modal";
-import { cn } from "@/lib/utils";
 import { TNews } from "@/types/news.type";
-import { Check, Copy as CopyIcon, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import React, { useState } from "react";
-import {
-  FacebookIcon,
-  FacebookShareButton,
-  LinkedinIcon,
-  LinkedinShareButton,
-  TwitterIcon,
-  TwitterShareButton,
-  WhatsappIcon,
-  WhatsappShareButton,
-} from "react-share";
 
-type ReactionProps = {
+const ShareModal = dynamic(() => import("./ShareModal"));
+
+type ShareProps = {
   news: Partial<TNews>;
-  className?: string;
 };
 
-const Share: React.FC<ReactionProps> = ({ news, className }) => {
+const Share: React.FC<ShareProps> = ({ news }) => {
+  // Set on the first click, so the share buttons only load when needed.
+  const [url, setUrl] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
 
-  const url =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/news/${news.slug}`
-      : "";
-
-  const handleCopy = () => {
-    if (!url) return;
-    navigator.clipboard.writeText(url).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
-    });
+  const handleClick = () => {
+    const link = `${window.location.origin}/news/${news.slug}`;
+    // Phones: the system share sheet already lists the reader's own apps.
+    if (
+      typeof navigator.share === "function" &&
+      window.matchMedia("(pointer: coarse)").matches
+    ) {
+      // Rejects when the reader closes the sheet; nothing to do then.
+      navigator.share({ title: news.title, url: link }).catch(() => {});
+      return;
+    }
+    setUrl(link);
+    setIsOpen(true);
   };
 
   return (
-    <div
-      className={cn(
-        "bg-muted flex h-10 items-center rounded-md p-1",
-        className,
-      )}
-    >
-      {/* Share Button */}
+    <>
       <button
-        onClick={() => setIsOpen(true)}
-        className="flex h-full cursor-pointer items-center gap-1 px-2"
+        type="button"
+        onClick={handleClick}
+        aria-label="শেয়ার করুন"
+        title="শেয়ার করুন"
+        className="bg-muted flex size-11 cursor-pointer items-center justify-center rounded-md md:size-10"
       >
-        <Share2 className={cn("size-5")} />
+        <Share2 className="size-5" />
       </button>
-
-      {/* Modal */}
-      <Modal isOpen={isOpen} setIsOpen={setIsOpen}>
-        <ModalBackdrop>
-          <ModalContent size={"sm"} className="my-auto">
-            <ModalHeader>
-              <ModalTitle>শেয়ার</ModalTitle>
-              <ModalCloseTrigger size={"sm"} />
-            </ModalHeader>
-            <ModalBody>
-              <div className="space-y-6">
-                <p className="text-muted-foreground text-center">
-                  সংবাদটি শেয়ার করুন
-                </p>
-
-                {/* Social share buttons */}
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <FacebookShareButton url={url}>
-                    <FacebookIcon size={32} round />
-                  </FacebookShareButton>
-                  <TwitterShareButton url={url}>
-                    <TwitterIcon size={32} round />
-                  </TwitterShareButton>
-                  <LinkedinShareButton url={url}>
-                    <LinkedinIcon size={32} round />
-                  </LinkedinShareButton>
-                  <WhatsappShareButton url={url}>
-                    <WhatsappIcon size={32} round />
-                  </WhatsappShareButton>
-                </div>
-
-                {/* Copy Link input */}
-                <div className="flex overflow-hidden rounded-md border">
-                  <input
-                    className="flex-1 self-stretch px-2 text-sm outline-none"
-                    type="text"
-                    value={url}
-                    readOnly
-                  />
-                  <Button
-                    className="primary rounded-s-none border"
-                    shape={"icon"}
-                    onClick={handleCopy}
-                  >
-                    {copied ? (
-                      <Check className="size-4" />
-                    ) : (
-                      <CopyIcon className="size-4" />
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </ModalBody>
-          </ModalContent>
-        </ModalBackdrop>
-      </Modal>
-    </div>
+      {url && <ShareModal url={url} isOpen={isOpen} setIsOpen={setIsOpen} />}
+    </>
   );
 };
 

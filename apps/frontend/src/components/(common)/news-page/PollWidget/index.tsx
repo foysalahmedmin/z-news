@@ -1,17 +1,13 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3 } from "lucide-react";
-import { useEffect, useState } from "react";
-import type React from "react";
-import { toast } from "react-toastify";
-
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Checkbox } from "@/components/ui/Checkbox";
+import useUser from "@/hooks/states/useUser";
 import { cn } from "@/lib/utils";
 import { fetchPollsByNews, votePoll } from "@/services/poll.service";
-import { getMyProfile } from "@/services/user-profile.service";
+import { toBanglaNumber } from "@/utils/toBanglaNumber";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useEffect, useId, useState } from "react";
+import { toast } from "react-toastify";
 
 type PollWidgetProps = {
   newsId?: string;
@@ -24,7 +20,6 @@ type PollWidgetProps = {
 const votedStorageKey = (pollId: string) => `z-news_poll_voted:${pollId}`;
 
 const hasVotedLocally = (pollId: string): boolean => {
-  if (typeof window === "undefined") return false;
   try {
     return window.localStorage.getItem(votedStorageKey(pollId)) === "1";
   } catch {
@@ -33,7 +28,6 @@ const hasVotedLocally = (pollId: string): boolean => {
 };
 
 const markVotedLocally = (pollId: string) => {
-  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(votedStorageKey(pollId), "1");
   } catch {
@@ -43,203 +37,132 @@ const markVotedLocally = (pollId: string) => {
 
 const PollWidget: React.FC<PollWidgetProps> = ({ newsId }) => {
   const queryClient = useQueryClient();
+  const { user } = useUser();
+  const titleId = useId();
   const [selected, setSelected] = useState<number[]>([]);
-  const [votedJustNow, setVotedJustNow] = useState(false);
-  const [votedFromStorage, setVotedFromStorage] = useState(false);
+  const [votedHere, setVotedHere] = useState(false);
 
-  const pollsQueryKey = ["polls", "news", newsId];
-  const { data: pollsRes } = useQuery({
-    queryKey: pollsQueryKey,
+  const queryKey = ["polls", "news", newsId];
+  const { data } = useQuery({
+    queryKey,
     queryFn: () => fetchPollsByNews(newsId!),
     enabled: !!newsId,
   });
-
-  const poll = pollsRes?.data?.[0];
-
-  // Only used to decide whether to present this as a personalized vote vs.
-  // an anonymous/guest one -- polls that allow_anonymous never hard-block
-  // voting just because the visitor isn't signed in. getMyProfile makes no
-  // request for anonymous visitors.
-  const { data: profileRes } = useQuery({
-    queryKey: ["my-profile"],
-    queryFn: getMyProfile,
-    retry: false,
-  });
-  const isLoggedIn = !!profileRes?.data;
+  const poll = data?.data?.[0];
+  const pollId = poll?._id;
 
   useEffect(() => {
-    if (poll?._id) setVotedFromStorage(hasVotedLocally(poll._id));
-  }, [poll?._id]);
+    if (pollId) setVotedHere(hasVotedLocally(pollId));
+  }, [pollId]);
 
-  const hasVoted = !!poll?.has_voted || votedFromStorage || votedJustNow;
-
-  const { mutate: submitVote, isPending: isVoting } = useMutation({
-    mutationFn: () => {
-      if (!poll?._id) throw new Error("No poll to vote on");
-      // The API identifies the voter from the Authorization header or, for
-      // guests, its guest cookie.
-      return votePoll(poll._id, { option_indices: selected });
+  const { mutate: submitVote, isPending } = useMutation({
+    mutationFn: () => votePoll(pollId!, { option_indices: selected }),
+    onSuccess: () => {
+      markVotedLocally(pollId!);
+      setVotedHere(true);
+      queryClient.invalidateQueries({ queryKey });
     },
-    onSuccess: (res) => {
-      if (res?.success === false) {
-        toast.error(res?.message || "Failed to submit vote");
-        return;
-      }
-      if (poll?._id) markVotedLocally(poll._id);
-      setVotedJustNow(true);
-      toast.success("Vote submitted");
-      queryClient.invalidateQueries({ queryKey: pollsQueryKey });
-    },
-    onError: () => {
-      toast.error("Something went wrong while submitting your vote.");
-    },
+    onError: () => toast.error("ভোট দেওয়া যায়নি। আবার চেষ্টা করুন।"),
   });
 
-  if (!newsId || !poll) return null;
+  if (!poll) return null;
 
-  const status = poll.status;
+  const { status, options, results, allow_multiple_votes, max_votes } = poll;
+  const hasVoted = !!poll.has_voted || votedHere;
   const canVote = status === "active" && !hasVoted;
-  const showResults = hasVoted || poll.show_results_before_vote;
-  const canSelectMore = poll.allow_multiple_votes
-    ? selected.length < poll.max_votes
-    : selected.length < 1;
+  const showResults =
+    hasVoted || status === "ended" || poll.show_results_before_vote;
+  const needsSignIn = !user?.isAuthenticated && !poll.allow_anonymous;
+  const limitReached = allow_multiple_votes && selected.length >= max_votes;
 
-  const toggleOption = (index: number) => {
-    if (!poll.allow_multiple_votes) {
-      setSelected([index]);
-      return;
-    }
+  const toggleOption = (index: number) =>
     setSelected((prev) => {
-      if (prev.includes(index)) return prev.filter((i) => i !== index);
-      if (prev.length >= poll.max_votes) return prev;
-      return [...prev, index];
+      if (!allow_multiple_votes) return [index];
+      return prev.includes(index)
+        ? prev.filter((i) => i !== index)
+        : [...prev, index];
     });
-  };
-
-  const handleSubmit = () => {
-    if (selected.length === 0) {
-      toast.error("Please select an option to vote");
-      return;
-    }
-    if (!isLoggedIn && !poll.allow_anonymous) {
-      toast.error("Please log in to vote on this poll");
-      return;
-    }
-    submitVote();
-  };
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <BarChart3 className="size-5" />
+    <section
+      aria-labelledby={titleId}
+      className="space-y-4 rounded-md border p-4 md:p-6 print:hidden"
+    >
+      <div>
+        <h2 id={titleId} className="text-lg font-bold">
           {poll.title}
-        </CardTitle>
+        </h2>
         {poll.description && (
-          <p className="text-muted-foreground text-sm">{poll.description}</p>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {canVote && (
-          <div className="space-y-3">
-            {poll.options.map((option, index) => (
-              <label
-                key={index}
-                className={cn(
-                  "hover:border-accent flex cursor-pointer items-center gap-3 rounded-md border p-3 transition-colors",
-                  selected.includes(index) && "border-accent bg-accent/5",
-                )}
-              >
-                {poll.allow_multiple_votes ? (
-                  <Checkbox
-                    checked={selected.includes(index)}
-                    onChange={() => toggleOption(index)}
-                    disabled={!selected.includes(index) && !canSelectMore}
-                  />
-                ) : (
-                  <input
-                    type="radio"
-                    name={`poll-${poll._id}`}
-                    checked={selected.includes(index)}
-                    onChange={() => toggleOption(index)}
-                    className="accent-accent size-4"
-                  />
-                )}
-                <span className="text-sm">{option.text}</span>
-              </label>
-            ))}
-
-            {poll.allow_multiple_votes && (
-              <p className="text-muted-foreground text-xs">
-                Select up to {poll.max_votes} option
-                {poll.max_votes > 1 ? "s" : ""}
-              </p>
-            )}
-
-            {!isLoggedIn && !poll.allow_anonymous ? (
-              <p className="text-destructive text-sm">
-                Please log in to vote on this poll.
-              </p>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSubmit}
-                isLoading={isVoting}
-                disabled={isVoting || selected.length === 0}
-              >
-                {isVoting ? "Submitting..." : "Submit Vote"}
-              </Button>
-            )}
-
-            {!isLoggedIn && poll.allow_anonymous && (
-              <p className="text-muted-foreground text-xs">
-                You&apos;re voting anonymously as a guest.
-              </p>
-            )}
-          </div>
-        )}
-
-        {showResults && (
-          <div className="space-y-3">
-            {hasVoted && (
-              <p className="text-sm font-medium text-green-600">
-                Thanks for voting! Here are the current results.
-              </p>
-            )}
-            {poll.results.map((result, index) => (
-              <div key={index} className="space-y-1">
-                <div className="flex items-center justify-between text-sm">
-                  <span>{result.text}</span>
-                  <span className="text-muted-foreground">
-                    {result.percentage}% ({result.votes})
-                  </span>
-                </div>
-                <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
-                  <div
-                    className="bg-accent h-full rounded-full transition-all"
-                    style={{ width: `${result.percentage}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-            <p className="text-muted-foreground text-xs">
-              {poll.total_votes} vote{poll.total_votes === 1 ? "" : "s"} &middot;{" "}
-              {poll.unique_voters} participant
-              {poll.unique_voters === 1 ? "" : "s"}
-            </p>
-          </div>
-        )}
-
-        {!canVote && status !== "active" && !showResults && (
-          <p className="text-muted-foreground text-sm">
-            {status === "scheduled"
-              ? "Voting hasn't started yet."
-              : "Voting has ended for this poll."}
+          <p className="text-muted-foreground mt-1 text-sm">
+            {poll.description}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+
+      <ul className="space-y-2">
+        {options.map(({ text }, index) => {
+          const isSelected = selected.includes(index);
+          const percent = Math.round(Number(results[index]?.percentage) || 0);
+          const Row = canVote ? "label" : "div";
+
+          return (
+            <li key={index}>
+              <Row
+                className={cn(
+                  "relative flex min-h-11 items-center gap-3 overflow-hidden rounded-md border px-3 py-2",
+                  canVote && "hover:border-foreground cursor-pointer",
+                  canVote && isSelected && "border-foreground",
+                )}
+              >
+                {showResults && (
+                  <span
+                    aria-hidden
+                    className="bg-muted absolute inset-y-0 start-0"
+                    style={{ width: `${percent}%` }}
+                  />
+                )}
+                {canVote && (
+                  <input
+                    type={allow_multiple_votes ? "checkbox" : "radio"}
+                    name={`poll-${pollId}`}
+                    checked={isSelected}
+                    onChange={() => toggleOption(index)}
+                    disabled={needsSignIn || (!isSelected && limitReached)}
+                    className="accent-accent relative size-4 shrink-0"
+                  />
+                )}
+                <span className="relative flex-1">{text}</span>
+                {showResults && (
+                  <span className="relative font-semibold">
+                    {toBanglaNumber(percent)}%
+                  </span>
+                )}
+              </Row>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        {canVote && !needsSignIn && (
+          <Button
+            onClick={() => submitVote()}
+            isLoading={isPending}
+            disabled={!selected.length}
+          >
+            ভোট দিন
+          </Button>
+        )}
+        {canVote && needsSignIn && <p>ভোট দিতে সাইন ইন করুন।</p>}
+        {canVote && allow_multiple_votes && (
+          <p>সর্বোচ্চ {toBanglaNumber(max_votes)}টি বেছে নিতে পারেন</p>
+        )}
+        {status === "scheduled" && <p>ভোট গ্রহণ এখনো শুরু হয়নি</p>}
+        {status === "ended" && <p>ভোট গ্রহণ শেষ</p>}
+        {showResults && <p>মোট ভোট {toBanglaNumber(poll.total_votes)}</p>}
+        {hasVoted && <p>আপনি ভোট দিয়েছেন, ধন্যবাদ</p>}
+      </div>
+    </section>
   );
 };
 

@@ -1,22 +1,17 @@
+import Logo from "@/components/partials/Logo";
+import { cn } from "@/lib/utils";
 import { TNews } from "@/types/news.type";
 import { addHeadingIds } from "@/utils/addHeadingIds";
 import { formatDate } from "@/utils/formatDate";
+import { getNewsImage } from "@/utils/getNewsImage";
+import { toBanglaNumber } from "@/utils/toBanglaNumber";
 import { parseYouTubeUrl } from "@/utils/youtubeUrlUtils";
-import {
-  BookOpen,
-  Calendar,
-  CheckCircle,
-  Clock,
-  Edit2,
-  ExternalLink,
-  List,
-  Tag,
-  Trophy,
-} from "lucide-react";
+import { CheckCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import Print from "../NewsActionSection/print";
 import Reaction from "../NewsActionSection/reaction";
+import Save from "../NewsActionSection/save";
 import Share from "../NewsActionSection/share";
 import View from "../NewsActionSection/view";
 import PollWidget from "../PollWidget";
@@ -26,301 +21,243 @@ import FollowAuthorButton from "./FollowAuthorButton";
 import VideoThumbnailPlayer from "./VideoThumbnailPlayer";
 
 type TNewsSectionProps = {
-  news?: Partial<TNews>;
+  news: Partial<TNews>;
+  /** Stories from the same section, for the xl sidebar. */
+  related?: TNews[];
 };
 
-const NewsDetailsSection: React.FC<TNewsSectionProps> = ({ news }) => {
-  if (!news) return null;
+// Shorter articles don't need a table of contents.
+const MIN_HEADINGS_FOR_TOC = 3;
 
-  const { thumbnails, url } = news?.youtube
-    ? parseYouTubeUrl(news?.youtube || "")
-    : {};
+const NewsDetailsSection: React.FC<TNewsSectionProps> = ({ news, related }) => {
+  const { author, writer, category, event, sources, tags } = news;
 
-  const thumbnail =
-    news?.thumbnail?.url || thumbnails?.default || "/thumbnail.png";
+  const image = getNewsImage(news);
+  const embedUrl =
+    news.youtube && parseYouTubeUrl(news.youtube, { autoplay: true }).url;
+  const videoUrl = embedUrl || news.video?.url;
 
   // Server-side: give content headings ids and build the table of contents.
-  const { html: content, headings } = addHeadingIds(news?.content || "");
+  const { html: content, headings } = addHeadingIds(news.content || "");
+  // Imported articles are plain text, where a newline is the only paragraph
+  // mark; in editor HTML newlines mean nothing.
+  const isPlainText = !/<(p|div|h[1-6]|ul|ol|table|blockquote|br)\b/i.test(
+    content,
+  );
 
   return (
     <div className="container grid grid-cols-1 gap-6 xl:grid-cols-12">
-      <div className="hidden space-y-6 xl:col-span-3 xl:block 2xl:col-span-3">
-        <div className="space-y-6">
-          <div>
+      <aside className="hidden space-y-6 xl:col-span-3 xl:block print:hidden">
+        {category && (
+          <Link
+            className="block w-fit text-lg underline hover:text-blue-900 dark:hover:text-blue-300"
+            href={`/category/${category.slug}`}
+          >
+            {category.name}
+          </Link>
+        )}
+        {event && (
+          <div className="bg-muted rounded-lg p-4">
+            <p className="text-muted-foreground text-sm">ইভেন্ট</p>
             <Link
-              className="text-lg underline hover:text-blue-900"
-              href={`/category/${news?.category?.slug}`}
+              href={`/event/${event.slug}`}
+              className="text-lg font-bold hover:underline"
             >
-              {news?.category?.name}
-            </Link>
-          </div>
-        </div>
-        {/* Event */}
-        {news?.event && (
-          <div className="bg-muted mt-4 rounded-lg p-3">
-            <div className="text-muted-foreground flex items-center gap-2 text-sm font-semibold uppercase">
-              <Trophy size={16} />
-              <span>ইভেন্ট:</span>
-            </div>
-            <Link
-              href={`/event/${news.event.slug}`}
-              className="mt-1 text-lg font-bold hover:underline"
-            >
-              {news.event.name}
+              {event.name}
             </Link>
           </div>
         )}
-        <div>
-          <SuggestionNews news={news} />
-        </div>
-      </div>
-      <article
-        id={`news-${news?._id}`}
-        className="container mx-auto max-w-4xl space-y-6 xl:col-span-6"
-      >
-        {/* Breadcrumb */}
-        <div className="space-y-4 md:space-y-6">
-          <div className="space-y-4">
-            {/* Sub Title */}
-            {news?.sub_title && (
-              <p className="text-lg text-red-700">{news?.sub_title}</p>
-            )}
+        <SuggestionNews data={related} />
+      </aside>
 
-            {/* Title */}
-            <h1 className="text-2xl leading-tight font-bold md:text-4xl">
-              {news?.title}
-            </h1>
+      <article className="mx-auto w-full max-w-3xl min-w-0 space-y-5 md:space-y-6 xl:col-span-6 xl:max-w-none print:max-w-none">
+        <Logo className="hidden text-xl print:flex" />
 
-            {/* Description */}
-            {news?.description && (
-              <p className="text-foreground leading-relaxed">
-                {news?.description}
-              </p>
-            )}
-          </div>
+        <header className="space-y-3 md:space-y-4">
+          {news.sub_title && (
+            <p className="text-lg text-red-700 dark:text-red-400">
+              {news.sub_title}
+            </p>
+          )}
+          <h1 className="text-2xl leading-tight font-bold text-balance md:text-4xl">
+            {news.title}
+          </h1>
+          {news.description && (
+            <p className="text-lg leading-relaxed">{news.description}</p>
+          )}
 
-          {/* Meta Information */}
-          <div className="text-muted-foreground flex flex-wrap items-center text-sm">
-            {/* Author */}
-            {news?.author?.name && (
-              <div className="border-muted-foreground flex flex-wrap items-center gap-2 border-l px-2">
-                <Edit2 size={16} />
-                <span className="font-medium">{news?.author?.name}</span>
-                {news?.author?._id && (
-                  <FollowAuthorButton
-                    authorId={news.author._id}
-                    authorName={news.author.name}
-                    compact
-                  />
-                )}
+          <div className="space-y-1.5 pt-1">
+            {(author?.name || writer) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="font-semibold">
+                  {[author?.name, writer].filter(Boolean).join(", ")}
+                </span>
+                {author?._id && <FollowAuthorButton authorId={author._id} />}
               </div>
             )}
-
-            {/* Writer */}
-            {news?.writer && (
-              <div className="border-muted-foreground flex items-center gap-2 border-l px-2">
-                <Edit2 size={16} />
-                <span className="font-medium">{news?.writer}</span>
-              </div>
-            )}
-
-            {/* Published Date */}
-            <div className="border-muted-foreground flex items-center gap-2 border-l px-2">
-              <Calendar size={16} />
-              <span>প্রকাশিত:</span>
-              <time
-                dateTime={
-                  news?.published_at &&
-                  new Date(news?.published_at).toISOString()
-                }
-              >
-                {formatDate(news?.published_at, "datetime")}
-              </time>
-            </div>
-
-            {/* Last Updated */}
-            {news?.is_edited && news?.edited_at && (
-              <div className="border-muted-foreground flex items-center gap-2 border-l px-2">
-                <Clock size={16} />
-                <span>আপডেট:</span>
-                <time
-                  dateTime={
-                    news?.edited_at && new Date(news?.edited_at).toISOString()
-                  }
-                >
-                  {formatDate(news?.edited_at, "datetime")}
-                </time>
-              </div>
-            )}
-
-            {/* Reading Time */}
-            {news?.reading_time && news?.reading_time > 0 && (
-              <div className="border-muted-foreground flex items-center gap-2 border-l px-2 text-blue-600">
-                <BookOpen size={16} />
-                <span>পড়া যাবে: {news.reading_time} মিনিট</span>
-              </div>
-            )}
-
-            {/* Fact Check Badge */}
-            {news?.fact_checked && (
-              <div className="border-muted-foreground flex items-center gap-2 border-l px-2 text-green-600">
-                <CheckCircle size={16} />
-                <span className="font-bold">তথ্য যাচাইকৃত</span>
-              </div>
-            )}
-
-            {/* Category */}
-            <div className="border-muted-foreground flex items-center gap-2 border-l px-2">
-              <Tag size={16} />
-              <Link
-                href={`/category/${news?.category?.slug}`}
-                className="underline-effect hover:underline-effect-active font-medium hover:text-blue-900"
-              >
-                {news?.category?.name}
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Rendered once for every screen size (each widget fetches/records on mount). */}
-        <div className="flex items-center justify-between border-y py-2">
-          <div className="flex items-center gap-4">
-            <Reaction news={news!} />
-            <Print news={news!} />
-            <Share news={news!} />
-          </div>
-
-          {/* View Count */}
-          <div className="flex items-center gap-4">
-            <View news={news!} />
-          </div>
-        </div>
-
-        <div className="space-y-6 md:space-y-10">
-          {/* Thumbnail / Video */}
-          <div>
-            <div>
-              {news?.youtube ? (
-                <VideoThumbnailPlayer
-                  url={url!}
-                  thumbnail={thumbnail}
-                  alt="News Video"
-                  width={800}
-                  height={450}
-                />
-              ) : news?.video?.url ? (
-                <VideoThumbnailPlayer
-                  url={news.video.url}
-                  thumbnail={thumbnail}
-                  alt="News Video"
-                  width={800}
-                  height={450}
-                  isDirectVideo={true}
-                />
-              ) : (
-                <div className="relative">
-                  <Image
-                    src={thumbnail}
-                    alt={news?.title || "Thumbnail"}
-                    width={800}
-                    height={450}
-                    className="aspect-video h-auto w-full rounded-md object-cover shadow"
-                    sizes="(min-width: 1280px) 50vw, (min-width: 896px) 896px, 100vw"
-                    preload
-                  />
-                </div>
+            <div className="meta-line text-muted-foreground gap-y-1 text-sm">
+              {news.published_at && (
+                <span>
+                  প্রকাশিত:{" "}
+                  <time dateTime={new Date(news.published_at).toISOString()}>
+                    {formatDate(news.published_at, "datetime")}
+                  </time>
+                </span>
+              )}
+              {news.is_edited && news.edited_at && (
+                <span>
+                  আপডেট:{" "}
+                  <time dateTime={new Date(news.edited_at).toISOString()}>
+                    {formatDate(news.edited_at, "datetime")}
+                  </time>
+                </span>
+              )}
+              {!!news.reading_time && (
+                <span>পড়তে {toBanglaNumber(news.reading_time)} মিনিট</span>
+              )}
+              {news.fact_checked && (
+                <span className="flex items-center gap-1 font-semibold text-green-700 dark:text-green-400">
+                  <CheckCircle size={14} />
+                  তথ্য যাচাইকৃত
+                </span>
+              )}
+              {category && (
+                <span className="xl:hidden">
+                  <Link
+                    href={`/category/${category.slug}`}
+                    className="text-foreground font-semibold hover:underline"
+                  >
+                    {category.name}
+                  </Link>
+                </span>
               )}
             </div>
           </div>
+        </header>
 
-          {/* Content */}
-          <div className="prose prose-lg news-content max-w-none">
-            {/* Table of Contents */}
-            {headings.length > 0 && (
-              <nav
-                aria-label="সূচিপত্র"
-                className="bg-muted my-6 rounded-lg p-4"
-              >
-                <div className="mb-2 flex items-center gap-2 font-bold">
-                  <List size={20} />
-                  সূচিপত্র
-                </div>
-                <ul className="space-y-1 text-sm">
-                  {headings.map((h, i) => (
-                    <li key={i} className={h.level === "h3" ? "ml-4" : ""}>
-                      <a href={`#${h.id}`} className="hover:underline">
-                        {h.text}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
-
-            {/* Article HTML is sanitized by the backend on write (the trust
-                boundary); only heading ids are added here. */}
-            <div
-              dangerouslySetInnerHTML={{ __html: content }}
-              className="text-foreground leading-relaxed whitespace-pre-line"
-            />
+        {/* Rendered once for every screen size (each widget fetches/records on mount). */}
+        <div className="flex items-center justify-between gap-4 border-y py-2 print:hidden">
+          <div className="flex items-center gap-2 md:gap-3">
+            <Reaction news={news} />
+            <Save news={news} />
+            <Share news={news} />
+            <Print />
           </div>
-
-          {/* Sources Section */}
-          {news?.sources && news?.sources.length > 0 && (
-            <div className="border-t pt-6">
-              <h3 className="mb-3 flex items-center gap-2 text-lg font-bold">
-                <ExternalLink size={20} />
-                সূত্রসমূহ
-              </h3>
-              <ul className="space-y-2">
-                {news.sources.map((source, i) => (
-                  <li key={i} className="flex items-center gap-2 text-sm">
-                    <span className="font-semibold">{source.name}</span>
-                    {source.url && (
-                      <a
-                        href={source.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:underline"
-                      >
-                        {source.url}
-                      </a>
-                    )}
-                    {source.credibility && (
-                      <span className="rounded bg-green-100 px-2 py-0.5 text-[10px] text-green-800">
-                        নির্ভরযোগ্যতা: {source.credibility}%
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Tags */}
-          {news?.tags && news?.tags.length > 0 && (
-            <div>
-              <div className="flex flex-wrap gap-2">
-                {news?.tags.map((tag, index) => (
-                  <div
-                    key={index}
-                    // href={`/tag/${tag.toLowerCase().replace(/\s+/g, "-")}`}
-                    className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-sm transition-colors"
-                  >
-                    #{tag}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Poll - null if this article has no attached poll */}
-          <PollWidget newsId={news?._id} />
+          <View news={news} />
         </div>
+
+        {(videoUrl || image) && (
+          // Edge to edge on phones.
+          <figure className="max-md:-mx-4">
+            <div className="overflow-hidden md:rounded-md">
+              {videoUrl ? (
+                <VideoThumbnailPlayer
+                  url={videoUrl}
+                  thumbnail={image}
+                  title={news.title}
+                  isDirectVideo={!embedUrl}
+                />
+              ) : (
+                <Image
+                  src={image!}
+                  alt={news.title || ""}
+                  width={1200}
+                  height={675}
+                  className="bg-muted aspect-video h-auto w-full object-cover"
+                  sizes="(min-width: 1280px) 50vw, (min-width: 768px) 768px, 100vw"
+                  preload
+                />
+              )}
+            </div>
+            {news.thumbnail?.caption && (
+              <figcaption className="text-muted-foreground px-4 pt-2 text-sm md:px-0">
+                {news.thumbnail.caption}
+              </figcaption>
+            )}
+          </figure>
+        )}
+
+        {headings.length >= MIN_HEADINGS_FOR_TOC && (
+          <details className="bg-muted rounded-md px-4 print:hidden">
+            <summary className="cursor-pointer py-3 font-semibold">
+              সূচিপত্র
+            </summary>
+            <ul className="space-y-1 pb-3">
+              {headings.map(({ id, text, level }) => (
+                <li key={id} className={cn({ "ms-4": level === "h3" })}>
+                  <a href={`#${id}`} className="block py-1.5 hover:underline">
+                    {text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        {/* Article HTML is sanitized by the backend on write (the trust
+            boundary); only heading ids are added here. */}
+        <div
+          dangerouslySetInnerHTML={{ __html: content }}
+          className={cn(
+            "prose prose-lg prose-neutral dark:prose-invert max-w-none wrap-break-word [--tw-prose-body:var(--foreground)]",
+            "prose-headings:scroll-mt-20 prose-h2:mt-8 prose-h2:mb-3 prose-h2:text-2xl prose-h3:mt-6 prose-h3:mb-2 prose-h3:text-xl",
+            // Bangla has no italic; the browser would only slant the letters.
+            "prose-blockquote:not-italic",
+            "[&_iframe]:aspect-video [&_iframe]:h-auto [&_iframe]:w-full [&_table]:block [&_table]:overflow-x-auto",
+            { "whitespace-pre-line": isPlainText },
+          )}
+        />
+
+        {!!sources?.length && (
+          <section className="border-t pt-5">
+            <h2 className="mb-3 text-lg font-bold">সূত্র</h2>
+            <ul className="space-y-2">
+              {sources.map(({ name, url, credibility }, index) => (
+                <li key={index}>
+                  {url ? (
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-700 underline dark:text-blue-400"
+                    >
+                      {name}
+                    </a>
+                  ) : (
+                    name
+                  )}
+                  {!!credibility && (
+                    <span className="text-muted-foreground text-sm">
+                      {" "}
+                      (নির্ভরযোগ্যতা {toBanglaNumber(credibility)}%)
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {!!tags?.length && (
+          <ul aria-label="ট্যাগ" className="flex flex-wrap gap-2 print:hidden">
+            {tags.map((tag) => (
+              <li
+                key={tag}
+                className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-sm"
+              >
+                #{tag}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Renders nothing if this article has no attached poll. */}
+        <PollWidget newsId={news._id} />
       </article>
-      <div className="hidden xl:col-span-3 xl:block 2xl:col-span-3">
+
+      <aside className="hidden xl:col-span-3 xl:block print:hidden">
         <RecentNewsSection />
-      </div>
+      </aside>
     </div>
   );
 };
