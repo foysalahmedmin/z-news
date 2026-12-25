@@ -1,185 +1,110 @@
-import { ENV } from "@/config";
-import { getAuthHeaders } from "@/lib/api";
-import type { TUserProfile } from "@/types/user-profile.type";
+import api, { USER_COOKIE_KEY } from "@/lib/api";
+import type { Response } from "@/types/response.type";
+import type {
+  TNotificationPreferences,
+  TUserProfile,
+} from "@/types/user-profile.type";
+import { getCookie } from "cookies-next/client";
 
-type TProfileResponse = {
-  data: TUserProfile;
-  success: boolean;
-  message: string;
-};
+type TProfileResponse = Response<TUserProfile>;
 
-const BASE = `${ENV.api_url}/api/user-profiles`;
+const BASE = "/api/user-profile";
 
-// ──────────────────────────────────────────────── GET MY PROFILE
 export const getMyProfile = async (): Promise<TProfileResponse> => {
-  const headers = getAuthHeaders();
   // Anonymous visitors have no profile; skip a request that can only 401.
-  if (!headers.Authorization) {
-    return { success: false, message: "Not signed in" } as TProfileResponse;
+  if (!getCookie(USER_COOKIE_KEY)) {
+    return { success: false, message: "Not signed in" };
   }
-  const response = await fetch(`${BASE}/me`, {
-    method: "GET",
-    credentials: "include",
-    cache: "no-cache",
-    headers,
-  });
-  return response.json();
+  const response = await api.get(`${BASE}/me`);
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── UPDATE MY PROFILE
-export const updateMyProfile = async (payload: {
-  bio?: string;
-  location?: string;
-  website?: string;
-  social_links?: {
-    twitter?: string;
-    facebook?: string;
-    linkedin?: string;
-    instagram?: string;
-  };
-}): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/me`, {
-    method: "PATCH",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify(payload),
-  });
-  return response.json();
-};
-
-// ──────────────────────────────────────────────── UPDATE NOTIFICATION PREFERENCES
-export const updateNotificationPreferences = async (payload: {
-  notification_preferences?: {
-    email_notifications?: boolean;
-    push_notifications?: boolean;
-    comment_replies?: boolean;
-    article_updates?: boolean;
-    newsletter?: boolean;
-  };
-  email_frequency?: "instant" | "daily" | "weekly" | "never";
-}): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/me/notifications`, {
-    method: "PATCH",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify(payload),
-  });
-  return response.json();
-};
-
-// ──────────────────────────────────────────────── GET PUBLIC PROFILE
-export const getPublicProfile = async (
-  userId: string,
+export const updateMyProfile = async (
+  payload: Partial<
+    Pick<TUserProfile, "bio" | "location" | "website" | "social_links">
+  >,
 ): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/${userId}`, {
-    method: "GET",
-    next: { revalidate: 60 },
-  });
-  return response.json();
+  const response = await api.patch(`${BASE}/me`, payload);
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── FOLLOW AUTHOR
+export const updateNotificationPreferences = async (payload: {
+  notification_preferences?: Partial<TNotificationPreferences>;
+  email_frequency?: TUserProfile["email_frequency"];
+}): Promise<TProfileResponse> => {
+  const response = await api.patch(`${BASE}/me/notifications`, payload);
+  return response.data as TProfileResponse;
+};
+
 export const followAuthor = async (
   authorId: string,
 ): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/follow/author`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify({ author_id: authorId }),
+  const response = await api.post(`${BASE}/follow/author`, {
+    author_id: authorId,
   });
-  return response.json();
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── UNFOLLOW AUTHOR
 export const unfollowAuthor = async (
   authorId: string,
 ): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/follow/author/${authorId}`, {
-    method: "DELETE",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-  return response.json();
+  const response = await api.delete(`${BASE}/follow/author/${authorId}`);
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── FOLLOW CATEGORY
 export const followCategory = async (
   categoryId: string,
 ): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/follow/category`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify({ category_id: categoryId }),
+  const response = await api.post(`${BASE}/follow/category`, {
+    category_id: categoryId,
   });
-  return response.json();
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── UNFOLLOW CATEGORY
 export const unfollowCategory = async (
   categoryId: string,
 ): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/follow/category/${categoryId}`, {
-    method: "DELETE",
-    credentials: "include",
-    headers: getAuthHeaders(),
-  });
-  return response.json();
+  const response = await api.delete(`${BASE}/follow/category/${categoryId}`);
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── FOLLOW TOPIC
 export const followTopic = async (topic: string): Promise<TProfileResponse> => {
-  const response = await fetch(`${BASE}/follow/topic`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify({ topic }),
-  });
-  return response.json();
+  const response = await api.post(`${BASE}/follow/topic`, { topic });
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── UNFOLLOW TOPIC
 export const unfollowTopic = async (
   topic: string,
 ): Promise<TProfileResponse> => {
-  const response = await fetch(
+  const response = await api.delete(
     `${BASE}/follow/topic/${encodeURIComponent(topic)}`,
-    {
-      method: "DELETE",
-      credentials: "include",
-      headers: getAuthHeaders(),
-    },
   );
-  return response.json();
+  return response.data as TProfileResponse;
 };
 
-// ──────────────────────────────────────────────── TOP USERS BY REPUTATION
+// Server-rendered pages: cached for a minute. A missing profile has no data.
+
+export const getPublicProfile = async (
+  userId: string,
+): Promise<TProfileResponse> => {
+  try {
+    const response = await api.get(`${BASE}/${userId}`, {
+      next: { revalidate: 60 },
+    });
+    return response.data as TProfileResponse;
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response
+      ?.status;
+    if (status === 400 || status === 404) return { success: false };
+    throw error;
+  }
+};
+
 export const getTopUsers = async (
-  limit?: number,
-): Promise<{
-  data: TUserProfile[];
-  success: boolean;
-}> => {
-  const url = limit ? `${BASE}/top?limit=${limit}` : `${BASE}/top`;
-  const response = await fetch(url, {
-    method: "GET",
+  limit = 10,
+): Promise<Response<TUserProfile[]>> => {
+  const response = await api.get(`${BASE}/top?limit=${limit}`, {
     next: { revalidate: 60 },
   });
-  return response.json();
+  return response.data as Response<TUserProfile[]>;
 };

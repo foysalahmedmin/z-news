@@ -1,25 +1,11 @@
+import ReaderStats from "@/components/(common)/profile-page/ReaderStats";
+import Avatar from "@/components/ui/Avatar";
 import { getPublicProfile } from "@/services/user-profile.service";
-import type { TUserProfile } from "@/types/user-profile.type";
-import { userImageUrl } from "@/utils/userImageUrl";
-import {
-  Award,
-  BookOpen,
-  ExternalLink,
-  Facebook,
-  Flame,
-  Globe,
-  Instagram,
-  Linkedin,
-  MapPin,
-  MessageSquare,
-  ShieldCheck,
-  Star,
-  ThumbsUp,
-  Twitter,
-} from "lucide-react";
-import Image from "next/image";
+import { CheckCircle } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 
 type Props = {
   params: Promise<{ userId: string }>;
@@ -29,317 +15,145 @@ type Props = {
 // visit and then cached/revalidated (ISR) instead of rendered per request.
 export const generateStaticParams = async () => [];
 
-export const generateMetadata = async ({ params }: Props) => {
-  const { userId } = await params;
-  try {
-    const { data } = await getPublicProfile(userId);
-    if (!data) return { title: "Profile Not Found" };
-    return {
-      title: `${data.user?.name} — Z-News Profile`,
-      description: data.bio || `View ${data.user?.name}'s profile on Z-News`,
-    };
-  } catch {
-    return { title: "Profile Not Found" };
-  }
+export const generateMetadata = async ({
+  params,
+}: Props): Promise<Metadata> => {
+  const { data } = await getPublicProfile((await params).userId);
+  if (!data?.user) return { title: "পাঠক পাওয়া যায়নি" };
+  return {
+    title: data.user.name,
+    description: data.bio || `Z-News-এর পাঠক ${data.user.name}`,
+  };
 };
 
-const StatCard = ({
-  icon: Icon,
-  label,
-  value,
-  color,
+const CHIP = "rounded-md border px-3 py-1.5 text-sm";
+
+const Section = ({
+  title,
+  children,
 }: {
-  icon: React.ElementType;
-  label: string;
-  value: number | string;
-  color: string;
+  title: string;
+  children: ReactNode;
 }) => (
-  <div className="bg-card flex flex-col items-center gap-1 rounded-xl border p-4 shadow-sm">
-    <Icon className={`h-5 w-5 ${color}`} />
-    <span className="text-2xl font-bold">{value}</span>
-    <span className="text-muted-foreground text-xs">{label}</span>
-  </div>
+  <section className="space-y-3">
+    <h2 className="text-lg font-semibold">{title}</h2>
+    {children}
+  </section>
 );
 
-const getBadgeColor = (points: number) => {
-  if (points >= 100) return "bg-yellow-100 text-yellow-700 border-yellow-200";
-  if (points >= 50) return "bg-blue-100 text-blue-700 border-blue-200";
-  return "bg-gray-100 text-gray-600 border-gray-200";
-};
-
 const ProfilePage = async ({ params }: Props) => {
-  const { userId } = await params;
+  const { data: profile } = await getPublicProfile((await params).userId);
+  if (!profile?.user) notFound();
 
-  let profile: TUserProfile | null = null;
-  try {
-    const res = await getPublicProfile(userId);
-    profile = res?.data ?? null;
-  } catch {
-    notFound();
-  }
-
-  if (!profile) notFound();
-
-  const user = profile.user;
-  const socialLinks = profile.social_links;
+  const { user, social_links } = profile;
+  const badges = profile.badges.filter(({ badge_id }) => badge_id);
+  // Older profiles may hold a bare handle instead of an address.
+  const links = [
+    { label: "ওয়েবসাইট", href: profile.website },
+    { label: "ফেসবুক", href: social_links?.facebook },
+    { label: "এক্স (টুইটার)", href: social_links?.twitter },
+    { label: "লিংকডইন", href: social_links?.linkedin },
+    { label: "ইনস্টাগ্রাম", href: social_links?.instagram },
+  ].filter(({ href }) => href && /^https?:\/\//i.test(href));
 
   return (
-    <main className="container mx-auto max-w-4xl px-4 py-8">
-      {/* Profile Header */}
-      <section className="bg-card mb-8 overflow-hidden rounded-2xl border shadow-sm">
-        {/* Cover gradient */}
-        <div className="h-32 bg-gradient-to-r from-blue-600 via-indigo-500 to-purple-600" />
-
-        <div className="relative px-6 pb-6">
-          {/* Avatar */}
-          <div className="absolute -top-12 left-6">
-            <div className="border-background bg-muted relative h-24 w-24 overflow-hidden rounded-full border-4 shadow-lg">
-              {user?.image ? (
-                <Image
-                  src={userImageUrl(user.image)}
-                  alt={user.name}
-                  fill
-                  sizes="96px"
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-500 to-indigo-600 text-3xl font-bold text-white">
-                  {user?.name?.charAt(0)?.toUpperCase()}
-                </div>
+    <div className="container py-6 md:py-10">
+      <div className="mx-auto max-w-3xl space-y-8">
+        <header className="flex items-start gap-4 md:gap-6">
+          <Avatar name={user.name} image={user.image} size={80} />
+          <div className="min-w-0 flex-1 space-y-2">
+            <h1 className="text-2xl font-bold break-words md:text-3xl">
+              {user.name}
+            </h1>
+            <div className="text-muted-foreground meta-line text-sm">
+              {profile.is_verified_reader && (
+                <span className="flex items-center gap-1 text-green-700 dark:text-green-400">
+                  <CheckCircle size={14} /> যাচাইকৃত পাঠক
+                </span>
               )}
+              {profile.is_premium && <span>প্রিমিয়াম সদস্য</span>}
+              {profile.location && <span>{profile.location}</span>}
             </div>
-          </div>
-
-          <div className="pt-16">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold">{user?.name}</h1>
-                  {profile.is_verified_reader && (
-                    <span className="flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
-                      <ShieldCheck className="h-3 w-3" />
-                      Verified
-                    </span>
-                  )}
-                  {profile.is_premium && (
-                    <span className="flex items-center gap-1 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-semibold text-yellow-700">
-                      <Star className="h-3 w-3" />
-                      Premium
-                    </span>
-                  )}
-                </div>
-
-                {profile.location && (
-                  <div className="text-muted-foreground mt-1 flex items-center gap-1 text-sm">
-                    <MapPin className="h-3 w-3" />
-                    {profile.location}
-                  </div>
-                )}
-              </div>
-
-              {/* Reputation Score */}
-              <div className="flex flex-col items-center rounded-xl border bg-gradient-to-br from-orange-50 to-yellow-50 p-4 text-center shadow-sm">
-                <Star className="h-5 w-5 text-orange-500" />
-                <span className="text-2xl font-bold text-orange-600">
-                  {profile.reputation_score}
-                </span>
-                <span className="text-muted-foreground text-xs">
-                  Reputation
-                </span>
-              </div>
-            </div>
-
-            {/* Bio */}
-            {profile.bio && (
-              <p className="mt-4 text-sm leading-relaxed">{profile.bio}</p>
+            {profile.bio && <p className="break-words">{profile.bio}</p>}
+            {!!links.length && (
+              <ul className="flex flex-wrap gap-x-4 text-sm">
+                {links.map(({ label, href }) => (
+                  <li key={label}>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="inline-block py-2 underline underline-offset-4"
+                    >
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             )}
-
-            {/* Links */}
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              {profile.website && (
-                <a
-                  href={profile.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-sm text-blue-600 hover:underline"
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  {profile.website.replace(/^https?:\/\//, "")}
-                </a>
-              )}
-              {socialLinks?.twitter && (
-                <a
-                  href={`https://twitter.com/${socialLinks.twitter}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-500 hover:text-sky-600"
-                >
-                  <Twitter className="h-4 w-4" />
-                </a>
-              )}
-              {socialLinks?.facebook && (
-                <a
-                  href={socialLinks.facebook}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-700 hover:text-blue-800"
-                >
-                  <Facebook className="h-4 w-4" />
-                </a>
-              )}
-              {socialLinks?.linkedin && (
-                <a
-                  href={socialLinks.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-600 hover:text-blue-700"
-                >
-                  <Linkedin className="h-4 w-4" />
-                </a>
-              )}
-              {socialLinks?.instagram && (
-                <a
-                  href={`https://instagram.com/${socialLinks.instagram}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-pink-600 hover:text-pink-700"
-                >
-                  <Instagram className="h-4 w-4" />
-                </a>
-              )}
-            </div>
           </div>
-        </div>
-      </section>
+        </header>
 
-      {/* Activity Stats Grid */}
-      <section className="mb-8">
-        <h2 className="mb-4 text-lg font-semibold">Activity Stats</h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <StatCard
-            icon={MessageSquare}
-            label="Comments"
-            value={profile.total_comments}
-            color="text-blue-500"
-          />
-          <StatCard
-            icon={ThumbsUp}
-            label="Reactions"
-            value={profile.total_reactions}
-            color="text-green-500"
-          />
-          <StatCard
-            icon={BookOpen}
-            label="Articles Read"
-            value={profile.articles_read}
-            color="text-purple-500"
-          />
-          <StatCard
-            icon={Flame}
-            label="Day Streak"
-            value={profile.reading_streak}
-            color="text-orange-500"
-          />
-        </div>
-      </section>
+        <ReaderStats profile={profile} />
 
-      {/* Badges */}
-      {profile.badges && profile.badges.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-            <Award className="h-5 w-5 text-yellow-500" />
-            Badges & Achievements
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            {profile.badges.map((b, i) => (
-              <div
-                key={i}
-                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${getBadgeColor(b.badge_id?.points || 0)}`}
-                title={b.badge_id?.description}
-              >
-                {b.badge_id?.icon ? (
-                  <span>{b.badge_id.icon}</span>
-                ) : (
-                  <Award className="h-3.5 w-3.5" />
-                )}
-                {b.badge_id?.name || "Badge"}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Following Categories */}
-      {profile.following_categories &&
-        profile.following_categories.length > 0 && (
-          <section className="mb-8">
-            <h2 className="mb-4 text-lg font-semibold">Following Categories</h2>
-            <div className="flex flex-wrap gap-2">
-              {profile.following_categories.map((cat) => (
-                <Link
-                  key={cat._id}
-                  href={`/category/${cat.slug}`}
-                  className="bg-muted rounded-full border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-blue-50 hover:text-blue-700"
+        {!!badges.length && (
+          <Section title="অর্জন">
+            <ul className="flex flex-wrap gap-2">
+              {badges.map(({ badge_id }) => (
+                <li
+                  key={badge_id._id}
+                  className={CHIP}
+                  title={badge_id.description}
                 >
-                  {cat.name}
-                </Link>
+                  {badge_id.name}
+                </li>
               ))}
-            </div>
-          </section>
+            </ul>
+          </Section>
         )}
 
-      {/* Following Authors */}
-      {profile.following_authors && profile.following_authors.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">Following Authors</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {profile.following_authors.map((author) => (
-              <div
-                key={author._id}
-                className="bg-card flex items-center gap-3 rounded-xl border p-3 shadow-sm"
-              >
-                <div className="bg-muted relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full">
-                  {author.image ? (
-                    <Image
-                      src={userImageUrl(author.image)}
-                      alt={author.name}
-                      fill
-                      sizes="40px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-500 to-indigo-600 font-bold text-white">
-                      {author.name?.charAt(0)?.toUpperCase()}
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{author.name}</p>
-                </div>
-                <ExternalLink className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+        {!!profile.following_categories.length && (
+          <Section title="পছন্দের বিভাগ">
+            <ul className="flex flex-wrap gap-2">
+              {profile.following_categories.map(({ _id, name, slug }) => (
+                <li key={_id}>
+                  <Link
+                    href={`/category/${slug}`}
+                    className={`${CHIP} hover:bg-muted block`}
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
-      {/* Following Topics */}
-      {profile.following_topics && profile.following_topics.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-lg font-semibold">Following Topics</h2>
-          <div className="flex flex-wrap gap-2">
-            {profile.following_topics.map((topic, i) => (
-              <span
-                key={i}
-                className="rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700"
-              >
-                #{topic}
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-    </main>
+        {!!profile.following_authors.length && (
+          <Section title="যাঁদের অনুসরণ করেন">
+            <ul className="grid sm:grid-cols-2 sm:gap-x-6">
+              {profile.following_authors.map(({ _id, name, image }) => (
+                <li key={_id}>
+                  <Link
+                    href={`/profile/${_id}`}
+                    className="flex items-center gap-3 py-2 font-semibold hover:text-blue-900 dark:hover:text-blue-300"
+                  >
+                    <Avatar name={name} image={image} />
+                    <span className="truncate">{name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {!!profile.following_topics.length && (
+          <Section title="পছন্দের বিষয়">
+            <p>{profile.following_topics.join(", ")}</p>
+          </Section>
+        )}
+      </div>
+    </div>
   );
 };
 
