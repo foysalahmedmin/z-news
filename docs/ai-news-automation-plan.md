@@ -331,12 +331,12 @@ flowchart TB
 ```
 
 - **API** (existing, Docker or Vercel). Gains the new `ai-*` REST modules (§14). For AI features it only reads and writes MongoDB. It never calls an LLM, Qdrant or an outlet, so it needs no new secrets.
-- **`ai-worker`** (new). Same `apps/backend` package, entry `src/worker.ts`. One Node process, no HTTP server, no cluster mode. It runs the scheduler loop and the LangGraph graphs. Memory: about 1 to 1.5 GB with the embedding model loaded, 3 GB container limit.
-- **`qdrant`** (new). Image `qdrant/qdrant:v1.21.0`, the same minor version as the client. Reachable only from the worker, API key, named volume.
+- **`ai-worker`** (new). Same `apps/backend` package, entry `src/worker.ts`. One Node process, no HTTP server, no cluster mode. It runs the scheduler loop and the LangGraph graphs. Memory limit of the container: 1 GB in Phase 1; 3 GB from Phase 2 on, when the embedding model (1 to 1.5 GB) is loaded.
+- **`qdrant`** (Phase 2). Image `qdrant/qdrant:v1.21.0`, the same minor version as the client. Reachable only from the worker, API key, named volume.
 - **`ollama`** (optional). Only if a self-hosted model profile is used (§10.8).
 - **Google Gemini** (external). Developer API with a paid key that only the worker has (§10.1).
 
-`package.json` gets `"dev:worker"` and `"start:worker"` scripts. `docker-compose.prod.yml` gets a `qdrant` service and an `ai-worker` service: same image, `command: node dist/worker.js`, `CLUSTER_ENABLED=false`, the API's MongoDB and Redis settings, `REVALIDATE_SECRET` empty, no ports, `restart: always`, `stop_grace_period: 45s` so that a drain can finish (Docker's default is 10 s), and a healthcheck on a heartbeat file that replaces the image's HTTP check. The existing `initializeJobs()` in the API stays as it is.
+`package.json` has `dev:worker` and `start:worker` scripts. `docker-compose.prod.yml` has an `ai-worker` service, and gets a `qdrant` service in Phase 2. The worker uses the same image, `command: node dist/worker.js`, `CLUSTER_ENABLED=false`, the API's MongoDB and Redis settings, `REVALIDATE_SECRET` empty, no ports, `restart: always`, `stop_grace_period: 45s` so that a run can be handed over (Docker's default is 10 s), and a healthcheck on a heartbeat file that replaces the image's HTTP check. The existing `initializeJobs()` in the API stays as it is.
 
 ### 2.2 Ports and adapters
 
@@ -450,41 +450,41 @@ flowchart TB
     ADAPT --> MODELS["modules/ai-* models<br/>modules/news, workflow,<br/>article-version, notification"]
     ADAPT --> LIBS["LangChain, Qdrant client,<br/>transformers.js, scraping libraries"]
     REST["modules/ai-* REST<br/>route, controller, service"] --> MODELS
-    REST -->|"writes commands only"| CMDC[("ai_commands")]
+    REST -->|"work for the worker"| CMDC[("ai_commands")]
 ```
 
-The REST modules never import `src/ai/adapters` or `src/ai/graph`. A source **test fetch** is a command like everything else that leaves the database (`source.test`, §2.5), so scraping libraries and outgoing requests stay in the worker.
+The REST modules never import `src/ai/adapters` or `src/ai/graph`. A source **test fetch** is a command, like everything else for which the worker has to answer (`source.test`, §2.5), so scraping libraries and outgoing requests stay in the worker.
 
 ### 2.3 Folder layout
 
 ```text
 apps/backend/src/
-├─ worker.ts                              # ai-worker entry: DB, Redis, checkpointer setup, loop, SIGTERM drain
+├─ worker.ts                              # ai-worker entry: DB, indexes, Redis, loop, SIGTERM
 ├─ ai/
-│  ├─ bootstrap.ts                        # composition root: settings + env -> adapters -> services -> graphs
-│  ├─ domain/                             # pure: slot.util.ts, url.util.ts, hash.util.ts, story-assignment.util.ts,
+│  ├─ bootstrap.ts                        # composition root: env -> adapters -> services -> graph -> scheduler
+│  ├─ domain/                             # pure: ai.type.ts, fetch-error.ts, slot.util.ts, source.util.ts,
+│  │                                      #   text.util.ts, url.util.ts; later story-assignment.util.ts,
 │  │                                      #   ranking.util.ts, persona-assignment.util.ts, overlap-check.util.ts,
 │  │                                      #   number-check.util.ts, html-render.util.ts, draft-output.schema.ts,
 │  │                                      #   model-route.util.ts (resolve chain, price by date)
 │  ├─ ports/                              # *.port.ts, interfaces only
 │  ├─ services/
-│  │  ├─ collector/                       # collection.service.ts, source-health.service.ts
+│  │  ├─ collector/                       # collection.service.ts, source-test.service.ts
 │  │  ├─ curator/                         # embedding.service.ts, clustering.service.ts, cover-check.service.ts,
 │  │  │                                   #   follow-up.service.ts, ranking.service.ts, queue-planning.service.ts
 │  │  ├─ drafter/                         # prompt-builder.service.ts, drafting.service.ts, quality-check.service.ts,
 │  │  │                                   #   draft-saving.service.ts, persona-review.service.ts
-│  │  └─ run/                             # run.service.ts, digest.service.ts, status-sync.service.ts
+│  │  └─ run/                             # run.service.ts; later digest.service.ts, status-sync.service.ts
 │  ├─ graph/
 │  │  ├─ run.state.ts                     # Annotation.Root state
-│  │  ├─ run.graph.ts                     # StateGraph wiring and routers
-│  │  ├─ draft-story.graph.ts             # per-story subgraph, also run alone for draft-now, redraft and previews
-│  │  └─ nodes/                           # one *.node.ts per node, each a few lines
+│  │  ├─ run.graph.ts                     # StateGraph wiring, nodes of a few lines, routers
+│  │  └─ draft-story.graph.ts             # per-story subgraph, also run alone for draft-now, redraft and previews
 │  ├─ adapters/                           # http/, mongo/ (stores, checkpointer.ts), qdrant/, embeddings/,
 │  │                                      #   llm/ (routed client, chat-model factory, capabilities),
 │  │                                      #   news-module/, notification-module/, budget/
-│  ├─ scheduler/                          # loop.ts, slot-claim.ts, lease.ts, command-dispatcher.ts
+│  ├─ scheduler/                          # scheduler.ts: the tick with slots, claims, leases and commands
 │  ├─ prompts/                            # house-rules.constant.ts, curator-prompts.constant.ts (text plus a version number)
-│  └─ __tests__/                          # domain unit tests, port contract tests, graph tests
+│  └─ __tests__/                          # domain, service, scheduler, graph and fetcher tests with fakes; stores on a real MongoDB
 └─ modules/
    ├─ ai-setting/  ai-source/  ai-persona/  ai-run/  ai-story/  ai-generation/  ai-eval/  ai-audit-log/
    │                                      # standard module layout (route, controller, service, repository,
@@ -493,7 +493,7 @@ apps/backend/src/
    └─ ai-article/  ai-usage/              # model, repository, type only (no routes); ai-usage also holds the month budget
 ```
 
-`src/ai/` is a new top-level area because it is a separate process with its own layering, like `src/jobs/` today. All Mongoose schemas stay in `src/modules/ai-*`, so the API and the worker share one definition of each collection.
+In Phase 1 exist: `ai-setting`, `ai-source`, `ai-run`, `ai-audit-log`, `ai-command`, `ai-article`, the folders `domain`, `ports`, `services/collector`, `services/run`, `graph`, `scheduler`, and the adapters `http`, `mongo` and `notification-module`. `src/ai/` is a new top-level area because it is a separate process with its own layering, like `src/jobs/` today. All Mongoose schemas stay in `src/modules/ai-*`, so the API and the worker share one definition of each collection.
 
 ### 2.4 How the worker reaches the existing News modules
 
@@ -506,24 +506,24 @@ Choose in-process now. Switch with `AI_DRAFT_SINK=http` if the worker ever moves
 
 ### 2.5 How the API and the worker talk
 
-There is no RPC and no shared memory. The API writes **settings and story edits** directly (normal REST modules with conditional updates) and writes **commands** for anything the worker must do. The worker polls every 5 s.
+There is no RPC and no shared memory. The API writes **settings, runs and story edits** directly (normal REST modules with conditional updates): Run now inserts a `queued` run, Cancel sets `cancel_requested_at` on it, and the emergency stop sets `stop_requested_at` in the settings. It writes **commands** for other work whose result the panel waits for. The worker polls every 5 s.
 
 **`ai_commands`**
 
 | Field | Notes |
 |---|---|
-| `type` | `run.start`, `run.cancel`, `run.review`, `run.rerun-node`, `story.draft-now`, `story.redraft`, `generation.retry`, `generation.promote`, `source.test`, `persona.preview`, `persona.review`, `model.test`, `eval.run`, `index.rebuild`, `system.stop` |
+| `type` | `source.test`; with the later phases `run.review`, `run.rerun-node`, `story.draft-now`, `story.redraft`, `generation.retry`, `generation.promote`, `persona.preview`, `persona.review`, `model.test`, `eval.run`, `index.rebuild` |
 | `payload` | Type-specific, validated by Zod in the API module that creates it |
 | `status` | `pending`, `claimed`, `done`, `failed`, `expired` |
-| `idempotency_key` | Unique sparse. A double click creates one command. |
-| `claimed_by`, `claimed_until`, `attempts` | The claim is a lease: 2 minutes, renewed while the handler works |
-| `requested_by`, `requested_at`, `finished_at`, `result`, `error` | Shown in the run detail and the audit log. The panel polls `GET /api/ai-command/:id` for the result. |
+| `idempotency_key` | With the first command that writes something (Phase 2). Unique sparse, so a double click creates one command. A repeated test fetch stores nothing |
+| `claimed_by`, `claimed_until`, `attempts` | The claim is a lease of 2 minutes. A test fetch ends within 45 s; longer handlers renew it |
+| `requested_by`, `created_at`, `finished_at`, `result`, `error` | The panel polls `GET /api/ai-command/:id` for the result. |
 | `expire_at` | TTL, 30 days |
 
 - **Claiming.** With one `findOneAndUpdate` the worker takes a command that is `pending`, or `claimed` with an expired lease and fewer than 3 attempts; after the third attempt it is `failed`. A command that nobody claimed within 10 minutes (worker down) becomes `expired`.
 - **A handler can run twice** after a crash, so every record it creates is keyed by the command id (§3.4).
-- **Order.** `system.stop` and `run.cancel` are handled first, inside the loop's tick. The rest runs in the background, with `eval.run` and `index.rebuild` one at a time, so a long job never holds up a stop or an approval.
-- **While the master switch is off** only setup commands run: `source.test`, `model.test`, `persona.preview`, `persona.review`, `eval.run`, `index.rebuild` and `system.stop`. The API refuses the others with a clear message. Sources, models and personas can so be prepared before the feature is switched on.
+- **Order.** Commands run in the background, one test fetch at a time and `eval.run` and `index.rebuild` one at a time, so a long job never holds up a stop or an approval.
+- **While the master switch is off** only setup commands run: `source.test`, `model.test`, `persona.preview`, `persona.review`, `eval.run` and `index.rebuild`. The API refuses the others with a clear message. Sources, models and personas can so be prepared before the feature is switched on.
 
 ## 3. Scheduling and the run lifecycle
 
@@ -531,13 +531,13 @@ There is no RPC and no shared memory. The API writes **settings and story edits*
 
 One loop runs every **5 s**. A tick never waits for a graph or a long command; it starts them and returns, so heartbeats, leases and stop requests keep working while a run drafts. Each tick:
 
-1. **Heartbeat.** Updates `heartbeat_at` in the worker's own document (`ai_settings`, `key: 'worker'`) and touches a file for the Docker healthcheck.
-2. **Commands.** Claims and dispatches `ai_commands` (§2.5).
+1. **Heartbeat and lease.** Updates `heartbeat_at` in the worker's own document (`ai_settings`, `key: 'worker'`), renews the lease of the run it works on, and touches a file for the Docker healthcheck after a tick that worked.
+2. **Commands.** Claims and dispatches `ai_commands` (§2.5), also while the feature is off.
 3. **Master switch.** If `enabled` is false: closes whatever is still open (§3.6), moves `last_tick_at` to now and stops here. Slots that fall in this time leave no record.
 4. **Due slots.** Takes every time in `schedule.times` that falls between `last_tick_at` and now, at most 24 hours back, worked out for yesterday's and today's local date with `Intl.DateTimeFormat` (no library). The newest one goes into `ai_runs` as `queued` if it is no older than `schedule.grace_minutes` (default 30); all others go in as `missed`. A **unique index on `slot_key`** means only one worker instance wins; a duplicate-key error means another instance has the slot. Then `last_tick_at` moves to now.
-5. **Claims runs** with `findOneAndUpdate`: the oldest `queued` run, which also takes the curation lock (§3.2), or a `running` run whose lease has expired. It sets `lease = {owner: <random id made at process start>, until: now + 2 min}` and renews it every 30 s. This lease is what stops two workers from invoking the same LangGraph thread at once; LangGraph itself provides no distributed lock. A worker that finds another owner when it renews aborts its own work on that run at once.
+5. **Claims runs** with `findOneAndUpdate`: the oldest `queued` run, which also takes the curation lock (§3.2), or a `running` run whose lease has expired. It sets `lease = {owner: <random id made at process start>, until: now + 2 min}` and renews it with every tick. This lease is what stops two workers from invoking the same LangGraph thread at once; LangGraph itself provides no distributed lock. A worker that finds another owner when it renews, or cannot renew in time, aborts its own work on that run at once. A run that had to be taken over more than 3 times is closed as `failed`.
 6. **Invokes or resumes** the run graph for claimed runs (§4.6).
-7. **Review deadlines.** Resumes runs in `awaiting-review` past `review.deadline_at` with the timeout policy.
+7. **Review deadlines** (Phase 2). Resumes runs in `awaiting-review` past `review.deadline_at` with the timeout policy.
 
 Why polling MongoDB is enough: a few runs a day with tens of LLM calls each; MongoDB already holds everything the admin UI shows; a unique index gives exactly-once slot claiming across any number of instances. BullMQ, RabbitMQ, Kafka, Agenda and `node-cron` were compared and none adds value at this volume (Appendix A).
 
@@ -549,8 +549,8 @@ Why polling MongoDB is enough: a few runs a day with tens of LLM calls each; Mon
 | Timezone maths through `Intl`, not fixed offsets | Asia/Dhaka is UTC+6 with no daylight saving, but the code stays correct for other zones: a local time that does not exist on a DST day fires at the next valid minute; a repeated local time fires once (unique key). |
 | Schedule edits apply forward | Changing times never re-triggers a slot that already has a run (same `slot_key`). A new time later today runs today; a time that has already passed starts tomorrow. |
 | Times at least `schedule.min_gap_minutes` apart (default 60), and `grace_minutes` smaller than that gap | Validated in the API. |
-| **Missed slots are coalesced** | After downtime only the newest slot still within grace runs. The others are recorded `missed` with one alert, so the system does not fire three catch-up runs in a row. A scheduled run that is still `queued` when its grace time ends becomes `missed` too. |
-| **One curation at a time** | Only one run may be between `prepare` and `plan-queue`. The lock is a field on the run itself (`curation_lock: true`, partial unique index). It is taken together with the run's first lease and removed at the end of `plan-queue`, or when the run is closed. A slot that comes due meanwhile waits as `queued`. Two curators could otherwise queue the same story twice. Story transitions are conditional anyway (`findOneAndUpdate` on the expected status), as a second guard. |
+| **Missed slots are coalesced** | After downtime only the newest slot still within grace runs. The others are recorded `missed` with one alert, so the system does not fire three catch-up runs in a row. A run that is still `queued` when its grace time ends becomes `missed` too, also one started by hand. |
+| **One curation at a time** | Only one run may be between `prepare` and `plan-queue` (in Phase 1: between `prepare` and `finalize`). The lock is a field on the run itself (`curation_lock: true`, partial unique index). It is taken together with the run's first lease and removed at the end of `plan-queue`, or when the run is closed. A slot that comes due meanwhile waits as `queued`. Two curators could otherwise queue the same story twice. Story transitions are conditional anyway (`findOneAndUpdate` on the expected status), as a second guard. |
 | Waiting runs do not block | A run waiting for queue review holds neither the curation lock nor a lease. The next run collects and curates; stories already `queued` or `writing` are not eligible again. |
 | Settings copy per run | `prepare` copies the settings, with their `version`, into `ai_runs.settings` and services read that copy, so an admin edit mid-run does not mix old and new rules. Read live instead, and checked between items: master switch, emergency stop, agent pause flags, cancel requests and budget caps. |
 
@@ -586,7 +586,7 @@ stateDiagram-v2
     AwaitingReview --> running: approved or timeout policy approve
     AwaitingReview --> cancelled: rejected, timeout policy cancel, cancel or switch off
     running --> completed: all items done
-    running --> partial: some sources or stories failed
+    running --> partial: some sources or stories failed, not all
     running --> failed: unrecoverable error
     running --> cancelled: cancel or switch off
     completed --> running: admin re-runs a node
@@ -619,7 +619,7 @@ LangGraph re-executes a node that was interrupted or crashed (at-least-once). Ev
 | Budget reservation | `<generation>:<attempt>`, or `<run>:<call>:<item>` for the Curator (`pair_check`, not `curator.pair_check`: MongoDB would read the dot as a nested field) | One entry per key in the month document (§10.5) |
 | Draft creation | `news.ai_generation` | Unique partial index. The steps after it (version 1, workflow, states) each check first whether they are already done (§9.9) |
 | Digest | `ai_runs.notified_at` | Set right after sending. A crash in between can repeat one digest, never lose it |
-| Commands | `ai_commands.idempotency_key`; new records keyed by the command id | Unique sparse; claim lease (§2.5) |
+| Commands | Claim lease; from Phase 2 `ai_commands.idempotency_key` and new records keyed by the command id | Conditional update; unique sparse (§2.5) |
 | Usage rows | `ai_usage.request_id` (provider request id or our call id) | Unique sparse |
 
 ### 3.5 Timeouts and retries
@@ -634,7 +634,8 @@ LangGraph re-executes a node that was interrupted or crashed (at-least-once). Ev
 | Drafter LLM call, Standard | 5 min, retries included | `maxRetries: 2`; then the fallback chain (§10.2). When the chain is used up, the generation is `failed` and the story gets one more slot (§8.7) |
 | Drafter LLM call, Flex | 15 min, retries included (Google advises ≥ 10 min) | Shed requests (429, 503) retried twice with backoff; then the fallback chain. The worker raises undici's header and body timeouts to 16 min, because Node's `fetch` otherwise gives up after 5 |
 | Drafting phase of a run | `drafter.deadline_minutes`, default 180 | Stories not started by then go back to `deferred` |
-| Run lease | 2 min, renewed every 30 s | Any instance takes over after expiry |
+| Test fetch | 45 s, at most 5 articles | None; the button can be pressed again |
+| Run lease | 2 min, renewed every tick (5 s) | Any instance takes over after expiry, at most 3 times per run |
 
 Node retries use LangGraph's `retryPolicy` on `addNode` (options `maxAttempts`, `initialInterval`, `backoffFactor`, `maxInterval`, `jitter`, `retryOn`), so retry behaviour is declared next to the node. The nodes of the story subgraph also have an `errorHandler` that sends the story to `give-up` (§4.4), because otherwise one story's error would end the whole run (§0.2). The Curator nodes have one that records the error and goes to `notify`: the run ends as `partial` and the next run catches up (§16).
 
@@ -643,14 +644,14 @@ Node retries use LangGraph's `retryPolicy` on `addNode` (options `maxAttempts`, 
 | Control | Scope | In-flight work | Resumable |
 |---|---|---|---|
 | **Pause an agent** (`collector.enabled`, `curator.enabled`, `drafter.enabled` = false) | That agent's nodes in all runs | The current item finishes; the agent's nodes then return immediately and route on. Drafter paused: the run still curates and records its plan, but no story is queued; stories not yet written go back to `deferred`, so the next run plans them again. | Yes, unpause |
-| **Cancel a run** (`run.cancel`) | One run | Drain at the next node boundary (`RunControl.requestDrain`), then the run is closed as `cancelled` | No; start a new run |
+| **Cancel a run** | One run | The Collector stops before its next article; what is stored stays. From Phase 2 on the later nodes drain at the next node boundary (`RunControl.requestDrain`). The run is closed as `cancelled` | No; start a new run |
 | **Master switch off** | Everything except setup commands (§2.5) | No new slots. Runs still `queued` become `skipped`; running runs are drained and closed as `cancelled`; runs waiting for review are closed as `cancelled` | No; the next slot runs normally after switching on |
-| **Emergency stop** (`system.stop`) | Everything, immediately | Master off, plus HTTP and LLM calls in flight are aborted through an `AbortSignal`; runs closed as `cancelled`; pending commands `expired` | No |
+| **Emergency stop** | Everything, immediately | Master off, plus HTTP and LLM calls in flight are aborted through an `AbortSignal`; runs closed as `cancelled`; pending commands `expired` | No |
 | Last resort | Provider | Delete the API key in Google AI Studio (on Vertex AI: disable the worker's service account) | n/a |
 
 **Closing a run.** `finalize`, cancel, stop, switch-off and an unrecoverable error all end in one call, `RunService.close(run, status)`. It returns the run's stories that are still `queued` or `writing` to `deferred`, cancels their open generations, frees their budget reservations and releases the lease and the curation lock. No other code ends a run, so nothing is left hanging. A single-story command that is stopped or fails for good does the same for its one story.
 
-Stop latency: emergency stop within about 10 s; graceful cancel when the running calls end (seconds, or up to 15 min with a Flex call).
+Stop latency: emergency stop within about 10 s; graceful cancel when the running calls end (seconds in the Collector, or up to 15 min with a Flex call).
 
 ## 4. The run graph (LangGraph)
 
@@ -820,7 +821,8 @@ export const createCheckpointer = async (uri: string, ttl_days: number) => {
 
 - **Thread id** = `run:<slot_key>`; every `invoke` passes `{configurable: {thread_id}, durability: 'sync'}`. `sync` writes each checkpoint before the next step; a run has only about 15 supersteps, so the cost is negligible.
 - **Crash.** The lease expires after at most 2 minutes. The next tick (on the restarted or another instance) claims the run and calls `graph.invoke(null, config)`, which continues from the last checkpoint. Stories of the crashed step that had already finished are kept and not repeated (tested with a kill, §0.2). A node that was cut off midway runs again; its side effects are protected by the keys in §3.4.
-- **SIGTERM.** Every run has its own `RunControl`, passed as `control` to `invoke`. On SIGTERM the worker calls `requestDrain('sigterm')` on all of them; each graph stops at the next node boundary and raises `GraphDrained` with a resumable checkpoint. After 30 s an `AbortSignal` ends the calls still in flight; those stories are written again after the restart (tested), and an aborted call may still be billed. The leases are then released.
+- **SIGTERM in Phase 1.** The worker aborts the fetch in flight, releases the lease and exits; the next worker goes on with the run at once. Finished sources are skipped, and nothing paid is lost.
+- **SIGTERM once stories are drafted (Phase 3).** Every run has its own `RunControl`, passed as `control` to `invoke`. On SIGTERM the worker calls `requestDrain('sigterm')` on all of them; each graph stops at the next node boundary and raises `GraphDrained` with a resumable checkpoint. After 30 s an `AbortSignal` ends the calls still in flight; those stories are written again after the restart (tested), and an aborted call may still be billed. The leases are then released.
 - **Why a separate `MongoClient`.** `MongoDBSaver` takes a native `MongoClient` from `mongodb ^6.21`, while Mongoose brings its own 6.20 (F22). A second small pool from the direct `mongodb` dependency keeps the two apart.
 - **No transactions needed** by the checkpointer (it uses upserts and bulk writes).
 
