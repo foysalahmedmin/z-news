@@ -274,6 +274,25 @@ describe('News Service', () => {
       expect(result).toBeDefined();
     });
 
+    it('should save the dates and an emptied field', async () => {
+      (NewsRepository.findOneLean as jest.Mock).mockResolvedValue(mockNews);
+      (NewsRepository.findByIdAndUpdate as jest.Mock).mockResolvedValue(
+        mockNewsDoc,
+      );
+      const published_at = new Date('2026-12-20T10:00:00.000Z');
+      const expired_at = null as unknown as undefined;
+
+      await NewsService.updateNews(mockUser, mockId, {
+        published_at,
+        expired_at,
+      });
+
+      expect(NewsRepository.findByIdAndUpdate).toHaveBeenCalledWith(
+        mockId,
+        expect.objectContaining({ published_at, expired_at: null }),
+      );
+    });
+
     it('should throw error if news not found', async () => {
       (NewsRepository.findOneLean as jest.Mock).mockResolvedValue(null);
 

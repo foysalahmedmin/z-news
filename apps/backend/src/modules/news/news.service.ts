@@ -24,6 +24,14 @@ import { TNews } from './news.type';
 // Cache invalidation for news writes lives in the News model hooks (news.model.ts).
 const CACHE_PREFIX = 'news';
 
+// Flattener leaves Date values out, so they are put back.
+const flattenUpdate = (update: Partial<TNews>) => ({
+  ...Flattener.flatten(update, { safe: true }),
+  ...Object.fromEntries(
+    Object.entries(update).filter(([, value]) => value instanceof Date),
+  ),
+});
+
 // Authors/contributors only see and manage their own articles.
 const isOwnOnly = (user: TJwtPayload) =>
   user.role === 'author' || user.role === 'contributor';
@@ -553,9 +561,10 @@ export const updateSelfNews = async (
     update.editor = user._id as unknown as mongoose.Types.ObjectId;
   }
 
-  const flatten = Flattener.flatten(update, { safe: true });
-
-  const result = await NewsRepository.findByIdAndUpdate(id, flatten);
+  const result = await NewsRepository.findByIdAndUpdate(
+    id,
+    flattenUpdate(update),
+  );
 
   if (result) {
     await result.populate([
@@ -637,9 +646,10 @@ export const updateNews = async (
     update.editor = user._id as unknown as mongoose.Types.ObjectId;
   }
 
-  const flatten = Flattener.flatten(update, { safe: true });
-
-  const result = await NewsRepository.findByIdAndUpdate(id, flatten);
+  const result = await NewsRepository.findByIdAndUpdate(
+    id,
+    flattenUpdate(update),
+  );
 
   if (result) {
     await result.populate([
