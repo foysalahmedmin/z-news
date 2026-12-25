@@ -11,6 +11,16 @@ import * as AuthValidations from './auth.validator';
 
 const router = express.Router();
 
+// Not limited per IP as strictly as the rest: every page a signed-in reader opens
+// renews the session, and many phones share one address behind a mobile carrier.
+router.post(
+  '/refresh-token',
+  validation(AuthValidations.refreshTokenValidationSchema),
+  AuthControllers.refreshToken,
+);
+
+router.post('/logout', AuthControllers.logout);
+
 router.use(authRateLimiter);
 
 router.post(
@@ -36,12 +46,6 @@ router.post(
   }),
   validation(AuthValidations.signupValidationSchema),
   AuthControllers.signup,
-);
-
-router.post(
-  '/refresh-token',
-  validation(AuthValidations.refreshTokenValidationSchema),
-  AuthControllers.refreshToken,
 );
 
 router.patch(
@@ -71,8 +75,6 @@ router.post(
 );
 
 router.post('/email-verification', AuthControllers.emailVerification);
-
-router.post('/logout', AuthControllers.logout);
 
 router.post(
   '/logout-all',

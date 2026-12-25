@@ -15,11 +15,13 @@ jest.mock('../auth.service');
 
 // ── Stub rate limiter ─────────────────────────────────────────────────────────
 jest.mock('../../../middlewares/rate-limit.middleware', () => ({
-  authRateLimiter: (
-    _req: express.Request,
-    _res: express.Response,
-    next: express.NextFunction,
-  ) => next(),
+  authRateLimiter: jest.fn(
+    (
+      _req: express.Request,
+      _res: express.Response,
+      next: express.NextFunction,
+    ) => next(),
+  ),
   forgetPasswordRateLimiter: (
     _req: express.Request,
     _res: express.Response,
@@ -74,6 +76,7 @@ jest.mock('../../../middlewares/validation.middleware', () => {
   );
 });
 
+import { authRateLimiter } from '../../../middlewares/rate-limit.middleware';
 import authRoutes from '../auth.route';
 import * as AuthService from '../auth.service';
 
@@ -219,6 +222,23 @@ describe('POST /api/auth/refresh-token', () => {
 
     expect(res.status).toBe(httpStatus.OK);
     expect(res.body.data.token).toBe('new_access_token');
+  });
+
+  it('should not count against the sign-in limit', async () => {
+    (AuthService.refreshToken as jest.Mock).mockResolvedValue({
+      access_token: 'new_access_token',
+      info: mockTokenResponse.info,
+    });
+    await request
+      .post('/api/auth/refresh-token')
+      .set('Cookie', 'refresh_token=mock_refresh_token');
+    expect(authRateLimiter).not.toHaveBeenCalled();
+
+    (AuthService.signin as jest.Mock).mockResolvedValue(mockTokenResponse);
+    await request
+      .post('/api/auth/signin')
+      .send({ email: 'john@example.com', password: 'password' });
+    expect(authRateLimiter).toHaveBeenCalledTimes(1);
   });
 
   it('should return 403 when refresh token is invalid', async () => {

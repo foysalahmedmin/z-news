@@ -117,7 +117,7 @@ The system implements an industry-standard security posture to protect sensitive
   - Effectively neutralizing NoSQL injection attempts before they reach the service layer.
 - **Intelligent Traffic Governance (Rate Limiting)**:
   - **Global Limiter**: Restricts baseline traffic to prevent broad DDoS spikes.
-  - **Auth Limiter**: Strict thresholds on `/api/auth` endpoints to thwart brute-force and credential stuffing attacks.
+  - **Auth Limiter**: Strict thresholds on `/api/auth` endpoints to thwart brute-force and credential stuffing attacks. `refresh-token` and `logout` only count against the global limit, so signed-in readers behind one shared address are not signed out.
   - **Password Reset Limiter**: Dedicated per-IP rate limit on `POST /api/auth/forget-password` (5 requests / 15 min) to prevent email enumeration.
   - **Dynamic Window**: 15-minute sliding window with customizable error messages.
 - **Enterprise-Grade Response Hardening (Helmet.js)**:
