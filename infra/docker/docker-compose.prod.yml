@@ -72,6 +72,57 @@ services:
         max-file: '3'
 
   # ==========================================
+  # AI WORKER
+  # ==========================================
+
+  # The same image as the API, without a port. Runs the AI schedule and fetches the outlets.
+  ai-worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: production
+    container_name: zaaz-ai-worker-prod
+    command: ['node', 'dist/worker.js']
+    restart: always
+    # A run that is under way is handed over before the container stops.
+    stop_grace_period: 45s
+    env_file:
+      - ../../apps/backend/.env.production
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - REDIS_ENABLED=true
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - prod-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+    healthcheck:
+      # The worker touches this file after every tick, that is every five seconds.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "process.exit(Date.now() - require('fs').statSync('/tmp/ai-worker-heartbeat').mtimeMs > 60000 ? 1 : 0)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  # ==========================================
   # CACHE
   # ==========================================
 
