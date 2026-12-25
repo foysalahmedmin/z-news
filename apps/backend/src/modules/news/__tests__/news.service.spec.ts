@@ -200,6 +200,20 @@ describe('News Service', () => {
       return NewsService.getPublicBulkNews(query);
     };
 
+    it('should return an excerpt instead of the whole article', async () => {
+      const { data } = await list({});
+
+      expect(data[0]).not.toHaveProperty('content');
+      expect(data[0].description).toBe('Content');
+      expect(data[1].description).toBe('Written by hand');
+    });
+
+    it('should return the content when asked for by name', async () => {
+      const { data } = await list({ fields: 'title,content' });
+
+      expect(data[0].content).toBe(mockNews.content);
+    });
+
     it('should filter by calendar days in Bangladesh', async () => {
       await list({
         published_at_gte: '2026-12-18',

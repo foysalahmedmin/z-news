@@ -392,6 +392,17 @@ const withListEngagement = async (result: TNewsList): Promise<TNewsList> => ({
   data: await withEngagement(result.data),
 });
 
+// The first lines of an article as plain text.
+const toExcerpt = (html = '') =>
+  html
+    .replace(/<[^>]*>|&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+
 export const getPublicBulkNews = async (
   query: Record<string, unknown>,
 ): Promise<TNewsList> => {
@@ -399,7 +410,7 @@ export const getPublicBulkNews = async (
   const result = await withCache(cacheKey, CACHE_TTL, async () => {
     const { rest, filter } = await splitListQuery(query, { upToNow: true });
 
-    return await NewsRepository.findPublicPaginated(rest, filter, [
+    const list = await NewsRepository.findPublicPaginated(rest, filter, [
       PUBLIC_AUTHOR,
       { path: 'category', select: '_id name slug' },
       { path: 'categories', select: '_id name slug' },
@@ -413,6 +424,16 @@ export const getPublicBulkNews = async (
         select: '_id url name filename mimetype caption metadata',
       },
     ]);
+    if (query.fields) return list;
+
+    // Whole articles made a page of 20 about half a megabyte; a list needs a few lines.
+    return {
+      ...list,
+      data: (list.data as TNews[]).map(({ content, ...news }) => ({
+        ...news,
+        description: news.description || toExcerpt(content),
+      })) as TNews[],
+    };
   });
   return await withListEngagement(result);
 };
