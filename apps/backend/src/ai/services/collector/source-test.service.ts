@@ -3,7 +3,8 @@ import { isAllowedHost } from '../../domain/url.util';
 import { TSourceFetcher } from '../../ports/source-fetcher.port';
 
 const MAX_ITEMS = 5;
-const LIMIT_MS = 20 * 1000;
+// Enough for some articles of an outlet that asks for ten seconds between two requests.
+const LIMIT_MS = 45 * 1000;
 const REQUEST_GAP_MS = 1000;
 
 // Shows an admin what the Collector would read with these settings. Nothing is stored.
@@ -16,7 +17,8 @@ export const createSourceTestService =
     };
     const reason = (error: unknown) => {
       signal.throwIfAborted();
-      if (options.signal.aborted) return 'Not finished within 20 seconds';
+      if (options.signal.aborted)
+        return `Not finished within ${LIMIT_MS / 1000} seconds`;
       return error instanceof Error ? error.message : String(error);
     };
 
@@ -57,6 +59,8 @@ export const createSourceTestService =
           },
         });
       } catch (error) {
+        // Time is over: what was read is enough to judge the settings.
+        if (options.signal.aborted && items.length) break;
         items.push({ url, error: reason(error) });
       }
     }
