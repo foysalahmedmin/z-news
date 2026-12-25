@@ -67,13 +67,14 @@ const reactionSchema = new Schema<TReactionDocument>(
 reactionSchema.index({ news: 1, type: 1 });
 
 // Index for News Reactions (User)
+// MongoDB rejects `$exists: false` in partial indexes; `null` also matches a missing field.
 reactionSchema.index(
   { user: 1, news: 1 },
   {
     unique: true,
     partialFilterExpression: {
       user: { $exists: true },
-      comment: { $exists: false },
+      comment: null,
     },
   },
 );
@@ -85,7 +86,7 @@ reactionSchema.index(
     unique: true,
     partialFilterExpression: {
       guest: { $exists: true },
-      comment: { $exists: false },
+      comment: null,
     },
   },
 );
