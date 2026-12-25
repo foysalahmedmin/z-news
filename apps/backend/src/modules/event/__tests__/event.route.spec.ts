@@ -1,5 +1,5 @@
 /**
- * event.route.test.ts
+ * event.route.spec.ts
  *
  * Integration tests for the Event HTTP routes.
  */

@@ -1,5 +1,5 @@
 /**
- * event.service.test.ts
+ * event.service.spec.ts
  *
  * Unit tests for the Event Service layer.
  */
@@ -10,7 +10,7 @@ import httpStatus from 'http-status';
 jest.mock('../event.repository');
 jest.mock('../../../utils/cache.utils', () => ({
   withCache: jest.fn((_key: string, _ttl: number, fn: () => unknown) => fn()),
-  invalidateCacheByPattern: jest.fn().mockResolvedValue(undefined),
+  invalidateNamespaces: jest.fn().mockResolvedValue(undefined),
   generateCacheKey: jest.fn(
     (_prefix: string, parts: unknown[]) => `mock:${parts.join(':')}`,
   ),
@@ -46,14 +46,14 @@ describe('EventService.createEvent', () => {
   });
 
   it('should invalidate cache after creation', async () => {
-    const { invalidateCacheByPattern } = jest.requireMock(
+    const { invalidateNamespaces } = jest.requireMock(
       '../../../utils/cache.utils',
     );
     (EventRepository.create as jest.Mock).mockResolvedValue(mockEvent());
 
     await EventService.createEvent(mockEvent());
 
-    expect(invalidateCacheByPattern).toHaveBeenCalledWith('event:*');
+    expect(invalidateNamespaces).toHaveBeenCalledWith('event', 'news');
   });
 });
 

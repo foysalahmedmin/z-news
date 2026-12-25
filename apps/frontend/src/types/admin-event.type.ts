@@ -17,7 +17,7 @@ export type TEvent = {
   status: TStatus;
   layout?: "default" | "standard" | "featured" | "minimal";
   published_at?: string;
-  expire_at?: string;
+  expired_at?: string;
 };
 
 export type TEventCreatePayload = {
@@ -31,11 +31,11 @@ export type TEventCreatePayload = {
   status: TStatus;
   layout?: "default" | "standard" | "featured" | "minimal";
   published_at?: string;
-  expire_at?: string;
+  expired_at?: string;
 };
 
 export type TEventUpdatePayload = {
-  category?: string;
+  category?: string | null;
   icon?: string;
   name?: string;
   slug?: string;
@@ -44,7 +44,7 @@ export type TEventUpdatePayload = {
   status?: TStatus;
   layout?: "default" | "standard" | "featured" | "minimal";
   published_at?: string;
-  expire_at?: string;
+  expired_at?: string | null;
 };
 
 export type TEventResponse = Response<TEvent>;

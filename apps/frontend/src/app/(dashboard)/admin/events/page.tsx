@@ -4,7 +4,11 @@ import PageHeader from "@/components/partials/admin/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import useAlert from "@/hooks/ui/useAlert";
-import { deleteEvent, fetchEvents, updateEvent } from "@/services/admin-event.service";
+import {
+  deleteEvent,
+  fetchEvents,
+  updateEvent,
+} from "@/services/admin-event.service";
 import type { TEvent, TEventUpdatePayload } from "@/types/admin-event.type";
 import type { ErrorResponse } from "@/types/response.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,8 +17,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import CategoriesStatisticsSection from "./_components/CategoriesStatisticsSection";
-import EventAddModal from "./_components/EventAddModal";
-import EventEditModal from "./_components/EventEditModal";
+import EventModal from "./_components/EventModal";
 import EventsDataTableSection from "./_components/EventsDataTableSection";
 
 // Ported from apps/adminpanel's src/pages/(common)/EventsPage/index.tsx.
@@ -29,18 +32,12 @@ const EventsPage = () => {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("-published_at");
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editing, setEditing] = useState<TEvent>();
 
-  const [selectedEvent, setSelectedEvent] = useState<TEvent>({} as TEvent);
-
-  const onOpenAddModal = () => {
-    setIsAddModalOpen(true);
-  };
-
-  const onOpenEditModal = (event: TEvent) => {
-    setSelectedEvent(event);
-    setIsEditModalOpen(true);
+  const openForm = (event?: TEvent) => {
+    setEditing(event);
+    setIsFormOpen(true);
   };
 
   const update_mutation = useMutation({
@@ -106,8 +103,8 @@ const EventsPage = () => {
       <PageHeader
         name="Events"
         slot={
-          <Button onClick={() => onOpenAddModal()}>
-            <Plus className="h-4 w-4" /> Add Event
+          <Button onClick={() => openForm()}>
+            <Plus className="size-4" /> Add event
           </Button>
         }
       />
@@ -118,7 +115,7 @@ const EventsPage = () => {
             data={data?.data || []}
             isLoading={isLoading}
             isError={isError}
-            onEdit={onOpenEditModal}
+            onEdit={openForm}
             onDelete={onDelete}
             onToggleFeatured={onToggleFeatured}
             state={{
@@ -135,11 +132,10 @@ const EventsPage = () => {
           />
         </CardContent>
       </Card>
-      <EventAddModal isOpen={isAddModalOpen} setIsOpen={setIsAddModalOpen} />
-      <EventEditModal
-        default={selectedEvent}
-        isOpen={isEditModalOpen}
-        setIsOpen={setIsEditModalOpen}
+      <EventModal
+        isOpen={isFormOpen}
+        setIsOpen={setIsFormOpen}
+        event={editing}
       />
     </div>
   );

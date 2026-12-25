@@ -15,7 +15,7 @@ export const createEventValidationSchema = z.object({
       .string()
       .trim()
       .min(2, 'Name must be at least 2 characters')
-      .max(100, 'Name cannot exceed 50 characters'),
+      .max(100, 'Name cannot exceed 100 characters'),
     slug: z.string().min(1, 'Slug is required'),
     description: z
       .string()
@@ -36,7 +36,7 @@ export const updateEventValidationSchema = z.object({
     id: idSchema,
   }),
   body: z.object({
-    category: idSchema.optional(),
+    category: idSchema.nullable().optional(),
     icon: z.string().optional(),
     name: z.string().min(2, 'Name must be at least 2 characters').optional(),
     slug: z.string().min(1, 'Slug is required').optional(),
@@ -50,7 +50,7 @@ export const updateEventValidationSchema = z.object({
     layout: z.string().optional().default('default').optional(),
     is_featured: z.boolean().optional(),
     published_at: z.coerce.date().optional(),
-    expired_at: z.coerce.date().optional(),
+    expired_at: z.coerce.date().nullable().optional(),
   }),
 });
 

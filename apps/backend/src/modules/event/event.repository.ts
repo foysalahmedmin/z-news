@@ -73,7 +73,8 @@ export const findPublicPaginated = async (
   const filter = {
     status: 'active',
     published_at: { $lte: date },
-    $or: [{ expired_at: { $exists: false } }, { expired_at: { $gte: date } }],
+    // `null` also matches an event that never had an end.
+    $or: [{ expired_at: null }, { expired_at: { $gte: date } }],
   };
 
   const eventQuery = new AppQueryFind(Event, rest, filter)
